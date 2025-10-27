@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Target Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7fafc; /* gray-100 */
+        }
+        
+        /* Custom spinner */
+        #loading-spinner {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #09f;
+            animation: spin 1s ease infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Nav button active state */
+        .nav-button.active {
+            border-color: #2563eb; /* blue-600 */
+            color: #2563eb;
+        }
+
+        /* Hide app/auth containers by default */
+        #app, #auth-container, #signup-container {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+        #app.ready, #auth-container.ready, #signup-container.ready {
+            display: block;
+            opacity: 1;
+        }
+
+        /* Full-screen auth container */
+        .auth-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 1.5rem;
+        }
+        .auth-box {
+            width: 100%;
+            max-width: 400px;
+        }
+
+        /* Calendar styles */
+        .calendar-day {
+            min-height: 100px;
+            position: relative;
+        }
+        .calendar-day.other-month {
+            background-color: #f9fafb; /* gray-50 */
+            color: #d1d5db; /* gray-300 */
+        }
+        .day-progress-bar {
+            position: absolute;
+            bottom: 4px;
+            left: 4px;
+            right: 4px;
+            height: 6px;
+            background-color: #e5e7eb; /* gray-200 */
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .day-progress-fill {
+            height: 100%;
+            background-color: #22c55e; /* green-500 */
+            transition: width 0.3s ease;
+        }
+        .calendar-day.today .day-number {
+            background-color: #2563eb;
+            color: white;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+        }
+        
+        /* Modal styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.4);
+            animation: fadeIn 0.3s;
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 10% auto;
+            padding: 24px;
+            border: 1px solid #888;
+            width: 90%;
+            max-width: 500px;
+            border-radius: 16px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            animation: slideIn 0.3s;
+        }
+        .modal-close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .modal-close:hover,
+        .modal-close:focus {
+            color: black;
+            text-decoration: none;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideIn {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        /* Custom Checkbox */
+        .custom-checkbox {
+            appearance: none;
+            background-color: #fff;
+            margin: 0;
+            font: inherit;
+            color: currentColor;
+            width: 1.5em;
+            height: 1.5em;
+            border: 0.15em solid #d1d5db; /* gray-300 */
+            border-radius: 0.5em;
+            transform: translateY(-0.075em);
+            display: grid;
+            place-content: center;
+            cursor: pointer;
+            transition: background-color 0.1s ease-in-out, border-color 0.1s ease-in-out;
+        }
+        .custom-checkbox::before {
+            content: "";
+            width: 0.75em;
+            height: 0.75em;
+            transform: scale(0);
+            transition: 120ms transform ease-in-out;
+            box-shadow: inset 1em 1em #2563eb; /* blue-600 */
+            transform-origin: center;
+            clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+        }
+        .custom-checkbox:checked {
+            background-color: #2563eb;
+            border-color: #2563eb;
+        }
+        .custom-checkbox:checked::before {
+            transform: scale(1.2);
+            box-shadow: inset 1em 1em white;
+        }
+
+        /* PIN Toggle Button */
+        .toggle-pin-visibility {
+            width: 2.5rem; /* w-10 */
+            height: 2.5rem; /* h-10 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="antiasliased text-gray-800">
+
+    <!-- Loading Spinner -->
+    <div id="loading-spinner">
+        <div class="spinner"></div>
+    </div>
+
+    <!-- Auth Container (Login/Sign Up for new/logged-out users) -->
+    <div id="auth-container" class="auth-wrapper">
+        <div class="auth-box">
+            <!-- Login View -->
+            <div id="login-view">
+                <!-- Auth Success Message -->
+                <div id="auth-success" class="mb-4 p-4 bg-green-100 text-green-700 rounded-lg" style="display: none;"></div>
+            
+                <form id="login-form" class="bg-white shadow-lg rounded-2xl p-6 md:p-8">
+                    <h2 class="text-3xl font-bold text-center text-gray-900 mb-6">Welcome Back</h2>
+                    <div class="mb-4">
+                        <label for="login-email" class="block text-sm font-medium text-gray-700">Email</label>
+                        <input type="email" id="login-email" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                    </div>
+                    <div class="mb-6">
+                        <label for="login-pin" class="block text-sm font-medium text-gray-700">4-Digit PIN</label>
+                        <div class="relative mt-1">
+                            <input type="password" id="login-pin" inputmode="numeric" maxlength="4" class="block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 pr-10" required>
+                            <button type="button" class="toggle-pin-visibility absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" data-target="login-pin">
+                                <!-- Icon will be injected -->
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors">
+                        <span>Sign In</span>
+                    </button>
+                    <p class="text-center text-sm text-gray-500 mt-6">
+                        Don't have an account? 
+                        <button type="button" id="show-signup-btn" class="font-medium text-blue-600 hover:text-blue-500">Sign Up</button>
+                    </p>
+                </form>
+            </div>
+            
+            <!-- Sign Up View -->
+            <div id="signup-view" style="display: none;">
+                <form id="signup-form" class="bg-white shadow-lg rounded-2xl p-6 md:p-8">
+                    <h2 class="text-3xl font-bold text-center text-gray-900 mb-6">Create Account</h2>
+                    <div class="mb-4">
+                        <label for="signup-email" class="block text-sm font-medium text-gray-700">Email</label>
+                        <input type="email" id="signup-email" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="signup-pin" class="block text-sm font-medium text-gray-700">4-Digit PIN</label>
+                        <div class="relative mt-1">
+                            <input type="password" id="signup-pin" inputmode="numeric" maxlength="4" class="block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 pr-10" required>
+                            <button type="button" class="toggle-pin-visibility absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" data-target="signup-pin">
+                                <!-- Icon will be injected -->
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mb-6">
+                        <label for="signup-pin-confirm" class="block text-sm font-medium text-gray-700">Confirm PIN</label>
+                        <div class="relative mt-1">
+                            <input type="password" id="signup-pin-confirm" inputmode="numeric" maxlength="4" class="block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 pr-10" required>
+                            <button type="button" class="toggle-pin-visibility absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" data-target="signup-pin-confirm">
+                                <!-- Icon will be injected -->
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors">
+                        <span>Create Account</span>
+                    </button>
+                    <p class="text-center text-sm text-gray-500 mt-6">
+                        Already have an account? 
+                        <button type="button" id="show-login-btn" class="font-medium text-blue-600 hover:text-blue-500">Sign In</button>
+                    </p>
+                </form>
+            </div>
+            
+            <!-- Auth Error Message -->
+            <div id="auth-error" class="mt-4 p-4 bg-red-100 text-red-700 rounded-lg" style="display: none;"></div>
+        </div>
+    </div>
+
+    <!-- Sign Up Container (For existing anonymous users to *link* their account) -->
+    <div id="signup-container" class="auth-wrapper">
+        <div class="auth-box">
+            <form id="link-form" class="bg-white shadow-lg rounded-2xl p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-center text-gray-900 mb-6">Secure Your Account</h2>
+                <p class="text-center text-gray-600 mb-6">To sync your data across devices, please create a permanent account. Your existing streaks and history will be saved.</p>
+                <div class="mb-4">
+                    <label for="link-email" class="block text-sm font-medium text-gray-700">Email</label>
+                    <input type="email" id="link-email" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                </div>
+                <div class="mb-4">
+                    <label for="link-pin" class="block text-sm font-medium text-gray-700">4-Digit PIN</label>
+                    <div class="relative mt-1">
+                        <input type="password" id="link-pin" inputmode="numeric" maxlength="4" class="block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 pr-10" required>
+                        <button type="button" class="toggle-pin-visibility absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" data-target="link-pin">
+                            <!-- Icon will be injected -->
+                        </button>
+                    </div>
+                </div>
+                <div class="mb-6">
+                    <label for="link-pin-confirm" class="block text-sm font-medium text-gray-700">Confirm PIN</label>
+                    <div class="relative mt-1">
+                        <input type="password" id="link-pin-confirm" inputmode="numeric" maxlength="4" class="block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 pr-10" required>
+                        <button type="button" class="toggle-pin-visibility absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" data-target="link-pin-confirm">
+                            <!-- Icon will be injected -->
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors">
+                    <span>Save & Continue</span>
+                </button>
+                <div id="link-error" class="mt-4 p-4 bg-red-100 text-red-700 rounded-lg" style="display: none;"></div>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- Main Application Wrapper -->
+    <div id="app" class="max-w-4xl mx-auto p-4 md:p-8">
+
+        <!-- Header -->
+        <header class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-900">Daily Target Tracker</h1>
+                <p id="auth-info" class="text-sm text-gray-500 mt-1">Loading user...</p>
+            </div>
+            <button id="logout-btn" class="w-full md:w-auto mt-4 md:mt-0 bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors" style="display: none;">
+                <!-- Logout icon will be injected by JS -->
+                <span>Log Out</span>
+            </button>
+        </header>
+
+        <!-- Navigation -->
+        <nav class="flex space-x-2 mb-6 border-b border-gray-200 overflow-x-auto">
+            <button data-view="today" class="nav-button py-3 px-4 font-medium text-sm md:text-base border-b-2 border-transparent whitespace-nowrap">Today</button>
+            <button data-view="calendar" class="nav-button py-3 px-4 font-medium text-sm md:text-base border-b-2 border-transparent whitespace-nowrap">Calendar</button>
+            <button data-view="streaks" class="nav-button py-3 px-4 font-medium text-sm md:text-base border-b-2 border-transparent whitespace-nowLrap">Streaks</button>
+            <button data-view="manage" class="nav-button py-3 px-4 font-medium text-sm md:text-base border-b-2 border-transparent whitespace-nowrap">Manage KPIs</button>
+            <!-- Account tab removed -->
+        </nav>
+
+        <!-- Main Content Area -->
+        <main id="view-container">
+            <!-- Views will be rendered here -->
+        </main>
+
+    </div>
+
+    <!-- Day Modal -->
+    <div id="day-modal" class="modal">
+        <div class="modal-content">
+            <span id="modal-close" class="modal-close">&times;</span>
+            <h2 id="modal-title" class="text-2xl font-semibold mb-4">Edit Day</h2>
+            <div id="modal-body">
+                <!-- KPI list will be injected here -->
+            </div>
+            <div id="modal-error" class="mt-4 p-3 bg-red-100 text-red-700 rounded-lg" style="display: none;"></div>
+        </div>
+    </div>
+
+
+    <script type="module">
+        // Import Firebase modules
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, signInAnonymously, onAuthStateChanged,
+            signOut, EmailAuthProvider, linkWithCredential, 
+            signInWithEmailAndPassword, createUserWithEmailAndPassword,
+            setPersistence, browserLocalPersistence // Import persistence
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, doc, addDoc, setDoc, deleteDoc, onSnapshot, 
+            collection, query, where, getDocs, Timestamp, writeBatch,
+            deleteField // Import deleteField
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Firebase Config & Init ---
+        let firebaseConfig;
+        
+        // This is the hard-coded config.
+        // !!!!!!!!!!!!!!! IMPORTANT !!!!!!!!!!!!!!!
+        // PASTE YOUR REAL FIREBASE CONFIG OBJECT HERE
+        // You get this from your Firebase Project Settings > General > Your apps > Web app
+        firebaseConfig = {
+            apiKey: "AIzaSyBkxxbk9VYBJ9chmTv6Z_SwhiwfvgovYqg",
+                authDomain: "daily-tracker-bhavit.firebaseapp.com",
+                projectId: "daily-tracker-bhavit",
+                storageBucket: "daily-tracker-bhavit.firebasestorage.app",
+                messagingSenderId: "637284304847",
+                appId: "1:637284304847:web:3a61253abc5f7ef03274ba",
+                measurementId: "G-97GDX8FGKP"
+        };
+        
+        let app;
+        let auth;
+        let db;
+
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+        } catch (e) {
+            console.error("Firebase initialization failed:", e);
+            if (e.message.includes("api-key-not-valid")) {
+                 document.getElementById('loading-spinner').innerHTML = 'Error: Firebase API Key is not valid. Please paste your config from Firebase.';
+            } else {
+                 document.getElementById('loading-spinner').innerHTML = 'Error: Could not initialize Firebase.';
+            }
+            // Stop all further execution
+            throw new Error("Firebase init failed.");
+        }
+        
+        // Use debug logging for Firestore
+        // setLogLevel('debug'); // Uncomment for detailed logs
+
+        // --- App ID (for Firestore paths) ---
+        const appId = 'daily-tracker-app'; // A unique ID for this application
+
+        // --- INLINE SVGs for Icons ---
+        const icons = {
+            check: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`,
+            trash: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
+            plus: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`,
+            badge: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+            trophy: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V22h4v-7.34"/><path d="M8 16h8"/><path d="M12 16V9m6-3v6a6 6 0 0 1-12 0V6a6 6 0 0 1 12 0Z"/></svg>`,
+            chevronLeft: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`,
+            chevronRight: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
+            user: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+            logout: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>`,
+            eye: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+            eyeOff: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="m10.73 10.73 2.54 2.54a3.003 3.003 0 0 0 2.54-2.54l2.54-2.54A7.1 7.1 0 0 0 12 5c-4.66 0-8 5-8 7a9.3 9.3 0 0 0 2.48 3.88l1.4-1.4A4.6 4.6 0 0 1 6.8 12c.9-1.9 2.8-4 5.2-4a5.2 5.2 0 0 1 3.2 1.13l-1.18 1.18Z"/><path d="M12 19a9.3 9.3 0 0 1-4.32-1.11l-1.1-1.1a12 12 0 0 1-2.48-3.88c0-2 3.34-7 8-7a7.1 7.1 0 0 1 4.3 1.33l-1.4 1.4a4.6 4.6 0 0 0-3.8-2.33c-2.4 0-4.3 2.1-5.2 4a4.6 4.6 0 0 0 1.18 2.38l-1.18 1.18A9.3 9.3 0 0 1 12 19Z"/><path d="m2 2 20 20"/></svg>`
+        };
+
+        // --- App State ---
+        let userId = null;
+        let isAuthReady = false;
+        let kpis = []; // { id, name }
+        let completions = {}; // { 'yyyy-mm-dd': { 'kpi-id': true/false } }
+        let currentView = 'today';
+        let calendarDate = new Date(); // The month being viewed
+        
+        let kpiUnsubscribe = null;
+        let completionsUnsubscribe = null;
+
+        // --- Auth Handling ---
+        // Set persistence to 'local' to remember the user across browser sessions
+        setPersistence(auth, browserLocalPersistence)
+            .catch((error) => {
+                console.error("Setting persistence failed:", error);
+            });
+        
+        // This is the *only* auth state listener.
+        // It runs automatically when persistence is checked.
+        onAuthStateChanged(auth, async (user) => {
+            const loader = document.getElementById('loading-spinner');
+            const appEl = document.getElementById('app');
+            const authEl = document.getElementById('auth-container');
+            const signupEl = document.getElementById('signup-container');
+
+            if (user) {
+                userId = user.uid;
+                isAuthReady = true;
+
+                if (user.isAnonymous) {
+                    // 1. User is anonymous. This will *only* be true if they already had
+                    //    an anonymous session stored in their browser (from our previous work).
+                    //    On a new device, this will NOT be true, and 'user' will be null.
+                    console.log("User is anonymous. Forcing account link.");
+                    document.getElementById('auth-info').textContent = `User ID: ${userId} (Guest)`;
+                    loader.style.display = 'none';
+                    appEl.classList.remove('ready');
+                    authEl.classList.remove('ready');
+                    signupEl.classList.add('ready'); // Show link account form
+                    
+                    // Attach listener for the link form
+                    document.getElementById('link-form').addEventListener('submit', handleLinkAccount);
+                    // Set initial icons and listeners for link form
+                    attachPinToggleListeners('signup-container');
+
+                } else {
+                    // 2. User is fully logged in (Email/PIN).
+                    console.log("User authenticated:", userId);
+                    document.getElementById('auth-info').textContent = `Logged in as: ${user.email}`;
+                    document.getElementById('logout-btn').style.display = 'flex';
+                    document.getElementById('logout-btn').innerHTML = `${icons.logout} <span>Log Out</span>`; // Add icon
+                    
+                    loader.style.display = 'none';
+                    appEl.classList.add('ready'); // Show the main app
+                    authEl.classList.remove('ready');
+                    signupEl.classList.remove('ready');
+
+                    initializeAppState();
+                }
+
+            } else {
+                // 3. No user. This is the new "default" state on a new device or after logout.
+                console.log("No user. Showing auth page.");
+                userId = null;
+                isAuthReady = false;
+
+                // Make sure to clean up old listeners and state
+                if (kpiUnsubscribe) kpiUnsubscribe();
+                if (completionsUnsubscribe) completionsUnsubscribe();
+                kpis = [];
+                completions = {};
+
+                loader.style.display = 'none';
+                appEl.classList.remove('ready');
+                authEl.classList.add('ready'); // Show the auth forms
+                signupEl.classList.remove('ready');
+
+                // Attach listeners for auth forms
+                attachAuthFormListeners();
+            }
+        })
+        
+        // --- State Initialization ---
+        function initializeAppState() {
+            listenForKPIs();
+            listenForCompletions();
+            renderCurrentView();
+        }
+
+        // --- Date Utilities ---
+        function getTodayDateString() {
+            return new Date().toISOString().split('T')[0]; // 'YYYY-MM-DD'
+        }
+
+        // --- Firestore Listeners ---
+        function listenForKPIs() {
+            if (!isAuthReady || !userId) return;
+            if (kpiUnsubscribe) kpiUnsubscribe(); // Unsubscribe from old listener
+
+            const kpiQuery = query(
+                collection(db, `artifacts/${appId}/users/${userId}/kpis`)
+            );
+
+            kpiUnsubscribe = onSnapshot(kpiQuery, (snapshot) => {
+                kpis = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                console.log("KPIs updated:", kpis);
+                renderCurrentView(); // Re-render in case view depends on KPIs
+            }, (error) => {
+                console.error("Error listening for KPIs:", error);
+            });
+        }
+
+        function listenForCompletions() {
+            if (!isAuthReady || !userId) return;
+            if (completionsUnsubscribe) completionsUnsubscribe(); // Unsubscribe from old listener
+
+            const completionsQuery = query(
+                collection(db, `artifacts/${appId}/users/${userId}/completions`)
+            );
+
+            completionsUnsubscribe = onSnapshot(completionsQuery, (snapshot) => {
+                completions = {};
+                snapshot.docs.forEach(doc => {
+                    completions[doc.id] = doc.data(); // doc.id is 'YYYY-MM-DD'
+                });
+                console.log("Completions updated");
+                renderCurrentView(); // Re-render in case view depends on completions
+            }, (error) => {
+                console.error("Error listening for completions:", error);
+            });
+        }
+
+        // --- View Rendering ---
+        function renderCurrentView() {
+            if (!isAuthReady) return; // Don't render if auth is not ready
+            
+            // Set active nav button
+            document.querySelectorAll('.nav-button').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.view === currentView);
+            });
+
+            switch (currentView) {
+                case 'today':
+                    renderTodayView();
+                    break;
+                case 'calendar':
+                    renderCalendarView();
+                    break;
+                case 'streaks':
+                    renderStreaksView();
+                    break;
+                case 'manage':
+                    renderManageView();
+                    break;
+            }
+        }
+
+        function renderTodayView() {
+            const container = document.getElementById('view-container');
+            const todayStr = getTodayDateString();
+            const todayCompletions = completions[todayStr] || {};
+            
+            let kpiHtml;
+            if (kpis.length === 0) {
+                kpiHtml = `
+                    <p class="text-gray-500 text-center">No KPIs added yet.</p>
+                    <button class="nav-button-inline mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors" data-view="manage">
+                        ${icons.plus}
+                        <span>Add your first KPI</span>
+                    </button>
+                `;
+            } else {
+                kpiHtml = kpis.map(kpi => {
+                    const isCompleted = todayCompletions[kpi.id] === true;
+                    return `
+                        <label for="kpi-${kpi.id}-${todayStr}" class="flex items-center justify-between p-4 bg-white shadow rounded-lg mb-3 cursor-pointer transition-all ${isCompleted ? 'bg-green-50 border-green-300' : 'hover:bg-gray-50'}">
+                            <span class="text-lg font-medium ${isCompleted ? 'text-green-800' : ''}">${kpi.name}</span>
+                            <input 
+                                id="kpi-${kpi.id}-${todayStr}"
+                                type="checkbox" 
+                                class="custom-checkbox toggle-completion"
+                                data-kpi-id="${kpi.id}"
+                                data-date-str="${todayStr}"
+                                ${isCompleted ? 'checked' : ''}
+                            >
+                        </label>
+                    `;
+                }).join('');
+            }
+
+            container.innerHTML = `
+                <div class="bg-white shadow-lg rounded-2xl p-6">
+                    <h2 class="text-2xl font-semibold mb-6">Today's Targets (${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })})</h2>
+                    <div id="kpi-list">
+                        ${kpiHtml}
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderCalendarView() {
+            const container = document.getElementById('view-container');
+            const now = new Date(calendarDate);
+            now.setDate(1); // Go to the 1st of the month
+            const month = now.getMonth();
+            const year = now.getFullYear();
+
+            const monthName = now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+            // Find first day of the month (0=Sun, 1=Mon, ...)
+            const firstDayOfWeek = now.getDay();
+            
+            // Find last day of the month
+            const lastDay = new Date(year, month + 1, 0).getDate();
+
+            let daysHtml = '';
+            
+            // Add blank days for the start of the week
+            for (let i = 0; i < firstDayOfWeek; i++) {
+                daysHtml += `<div class="calendar-day other-month"></div>`;
+            }
+
+            const todayStr = getTodayDateString();
+
+            // Add days of the month
+            for (let day = 1; day <= lastDay; day++) {
+                const dateStr = `${year}-${(month + 1).toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+                const dayCompletions = completions[dateStr] || {};
+                const completedCount = Object.values(dayCompletions).filter(v => v === true).length;
+                const totalKpis = kpis.length;
+                const progress = totalKpis > 0 ? (completedCount / totalKpis) * 100 : 0;
+
+                const isToday = dateStr === todayStr;
+
+                daysHtml += `
+                    <div class="calendar-day border border-gray-200 p-2 ${isToday ? 'today' : ''} cursor-pointer hover:bg-gray-100" data-date="${dateStr}">
+                        <div class="day-number text-sm font-medium ${isToday ? '' : 'text-gray-600'}">${day}</div>
+                        ${totalKpis > 0 ? `
+                            <div class="text-xs text-gray-500 mt-2">${completedCount}/${totalKpis}</div>
+                            <div class="day-progress-bar">
+                                <div class="day-progress-fill" style="width: ${progress}%;"></div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <div class="bg-white shadow-lg rounded-2xl p-6">
+                    <!-- Calendar Header -->
+                    <div class="flex items-center justify-between mb-4">
+                        <button id="prev-month" class="p-2 rounded-full hover:bg-gray-200">${icons.chevronLeft}</button>
+                        <h2 class="text-xl font-semibold">${monthName}</h2>
+                        <button id="next-month" class="p-2 rounded-full hover:bg-gray-200">${icons.chevronRight}</button>
+                    </div>
+                    <!-- Calendar Grid -->
+                    <div class="grid grid-cols-7 gap-px bg-gray-200 border border-gray-200 rounded-lg overflow-hidden">
+                        <!-- Day Headers -->
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Sun</div>
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Mon</div>
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Tue</div>
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Wed</div>
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Thu</div>
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Fri</div>
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Sat</div>
+                        
+                        <!-- Days -->
+                        ${daysHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderStreaksView() {
+            const container = document.getElementById('view-container');
+            
+            let streakHtml;
+            if (kpis.length === 0) {
+                streakHtml = `<p class="text-gray-500 text-center">No KPIs added yet.</p>`;
+            } else {
+                // Calculate streaks for all KPIs
+                const kpiStreaks = kpis.map(kpi => {
+                    const streak = calculateStreak(kpi.id);
+                    return { ...kpi, streak };
+                }).sort((a, b) => b.streak - a.streak); // Sort by longest streak
+
+                streakHtml = kpiStreaks.map(kpi => {
+                    return `
+                        <div class="flex items-center justify-between p-4 bg-white shadow rounded-lg mb-3">
+                            <span class="text-lg font-medium">${kpi.name}</span>
+                            <div class="flex items-center space-x-4">
+                                ${getStreakBadgeHtml(kpi.streak)}
+                                <span class="text-2xl font-bold text-blue-600">${kpi.streak} ${kpi.streak === 1 ? 'day' : 'days'}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            container.innerHTML = `
+                <div class="bg-white shadow-lg rounded-2xl p-6">
+                    <h2 class="text-2xl font-semibold mb-6">Current Streaks</h2>
+                    <div id="streak-list">
+                        ${streakHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderManageView() {
+            const container = document.getElementById('view-container');
+            
+            let kpiListHtml;
+            if (kpis.length === 0) {
+                kpiListHtml = `<p class="text-gray-500 text-center col-span-1 md:col-span-2">No KPIs added yet. Add your first one below!</p>`;
+            } else {
+                kpiListHtml = kpis.map(kpi => `
+                    <div class="flex items-center justify-between p-4 bg-white shadow rounded-lg">
+                        <span class="text-lg font-medium">${kpi.name}</span>
+                        <button class="delete-kpi-btn p-2 rounded-full text-gray-400 hover:bg-red-100 hover:text-red-600" data-kpi-id="${kpi.id}" data-kpi-name="${kpi.name}">
+                            ${icons.trash}
+                        </button>
+                    </div>
+                `).join('');
+            }
+            
+            container.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Add KPI Form -->
+                    <div class="bg-white shadow-lg rounded-2xl p-6 h-fit">
+                        <h2 class="text-2xl font-semibold mb-4">Add New KPI</h2>
+                        <form id="add-kpi-form">
+                            <div class="mb-4">
+                                <label for="kpi-name" class="block text-sm font-medium text-gray-700">KPI Name</label>
+                                <input type="text" id="kpi-name" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                            </div>
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors">
+                                ${icons.plus}
+                                <span>Add KPI</span>
+                            </button>
+                        </form>
+                    </div>
+                    
+                    <!-- Existing KPIs -->
+                    <div class="bg-white shadow-lg rounded-2xl p-6 h-fit">
+                        <h2 class="text-2xl font-semibold mb-4">Manage KPIs</h2>
+                        <div class="space-y-3">
+                            ${kpiListHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- Streak Logic ---
+        function calculateStreak(kpiId) {
+            let streak = 0;
+            let date = new Date();
+            
+            while (true) {
+                const dateStr = date.toISOString().split('T')[0];
+                const dayCompletions = completions[dateStr];
+                
+                if (dayCompletions && dayCompletions[kpiId] === true) {
+                    streak++;
+                } else {
+                    // Allow missing 'today' if it hasn't been marked yet
+                    if (dateStr === getTodayDateString()) {
+                        // continue
+                    } else {
+                        // Missed a past day
+                        break;
+                    }
+                }
+                // Move to previous day
+                date.setDate(date.getDate() - 1);
+            }
+            return streak;
+        }
+
+        function getStreakBadgeHtml(streak) {
+            let html = '';
+            if (streak >= 30) {
+                html = `<span class="flex items-center text-xs font-medium px-2.5 py-0.5 rounded-full bg-yellow-100 text-yellow-800" title="30+ Day Streak!">${icons.trophy}</span>`;
+            } else if (streak >= 14) {
+                html = `<span class="flex items-center text-xs font-medium px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800" title="14+ Day Streak">${icons.badge}</span>`;
+            } else if (streak >= 7) {
+                html = `<span class="flex items-center text-xs font-medium px-2.5 py-0.5 rounded-full bg-green-100 text-green-800" title="7+ Day Streak">${icons.badge}</span>`;
+            }
+            return html;
+        }
+
+        // --- Event Handlers ---
+
+        function showAuthError(message) {
+            const errorEl = document.getElementById('auth-error');
+            if (errorEl) {
+                errorEl.textContent = `Error: ${message}`;
+                errorEl.style.display = 'block';
+            }
+        }
+        function clearAuthError() {
+            const errorEl = document.getElementById('auth-error');
+            if (errorEl && errorEl.style.display !== 'none') {
+                errorEl.textContent = '';
+                errorEl.style.display = 'none';
+            }
+        }
+        
+        function showLinkError(message) {
+            const errorEl = document.getElementById('link-error');
+            if (errorEl) {
+                errorEl.textContent = `Error: ${message}`;
+                errorEl.style.display = 'block';
+            }
+        }
+        function clearLinkError() {
+            const errorEl = document.getElementById('link-error');
+            if (errorEl && errorEl.style.display !== 'none') {
+                errorEl.textContent = '';
+                errorEl.style.display = 'none';
+            }
+        }
+
+        function clearAuthSuccess() {
+            const successEl = document.getElementById('auth-success');
+            if (successEl && successEl.style.display !== 'none') {
+                successEl.textContent = '';
+                successEl.style.display = 'none';
+            }
+        }
+
+        async function handleLoginEmail(event) {
+            event.preventDefault();
+            clearAuthError();
+            clearAuthSuccess();
+            const email = document.getElementById('login-email').value;
+            const pin = document.getElementById('login-pin').value;
+            
+            if (pin.length !== 4) {
+                showAuthError("Your PIN must be 4 digits.");
+                return;
+            }
+            
+            // Create the combined password
+            const password = pin + "||" + email;
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                // onAuthStateChanged will handle the rest
+                console.log("Signed in with Email");
+            } catch (error) {
+                console.error("Email login failed:", error);
+                showAuthError("Invalid email or PIN."); // More user-friendly error
+            }
+        }
+        
+        async function handleSignUp(event) {
+            event.preventDefault();
+            clearAuthError();
+            clearAuthSuccess();
+            const email = document.getElementById('signup-email').value;
+            const pin = document.getElementById('signup-pin').value;
+            const confirmPin = document.getElementById('signup-pin-confirm').value;
+
+            if (pin.length !== 4) {
+                showAuthError("Your PIN must be 4 digits.");
+                return;
+            }
+            if (pin !== confirmPin) {
+                showAuthError("PINs do not match.");
+                return;
+            }
+
+            // Create the combined password
+            const password = pin + "||" + email;
+
+            try {
+                await createUserWithEmailAndPassword(auth, email, password);
+                // onAuthStateChanged will handle the rest
+                console.log("Created new user");
+            } catch (error) {
+                console.error("Sign up failed:", error);
+                showAuthError(error.message);
+            }
+        }
+
+        async function handleLinkAccount(event) {
+            event.preventDefault();
+            clearLinkError();
+            const email = document.getElementById('link-email').value;
+            const pin = document.getElementById('link-pin').value;
+            const confirmPin = document.getElementById('link-pin-confirm').value;
+
+            if (pin.length !== 4) {
+                showLinkError("Your PIN must be 4 digits.");
+                return;
+            }
+            if (pin !== confirmPin) {
+                showLinkError("PINs do not match.");
+                return;
+            }
+
+            // Create the combined password
+            const password = pin + "||" + email;
+
+            try {
+                const credential = EmailAuthProvider.credential(email, password);
+                await linkWithCredential(auth.currentUser, credential);
+                console.log("Linked anonymous account to email");
+                
+                // NEW: Sign out and show a success message on the login page
+                await signOut(auth);
+                const successEl = document.getElementById('auth-success');
+                if (successEl) {
+                    successEl.textContent = 'Account secured! Please log in with your new email and PIN.';
+                    successEl.style.display = 'block';
+                }
+                clearLinkError();
+                
+            } catch (error) {
+                console.error("Email link failed:", error);
+                showLinkError(error.message);
+            }
+        }
+
+        async function handleLogout() {
+            try {
+                await signOut(auth);
+                // onAuthStateChanged will handle showing the login screen
+                console.log("Logged out");
+            } catch (error) {
+                console.error("Logout failed:", error);
+                showAuthError(error.message);
+            }
+        }
+
+        async function handleAddKpi(event) {
+            event.preventDefault();
+            const kpiNameInput = document.getElementById('kpi-name');
+            const kpiName = kpiNameInput.value.trim();
+            
+            if (kpiName && isAuthReady && userId) {
+                try {
+                    await addDoc(collection(db, `artifacts/${appId}/users/${userId}/kpis`), {
+                        name: kpiName,
+                        createdAt: Timestamp.now()
+                    });
+                    kpiNameInput.value = ''; // Clear input
+                } catch (error) {
+                    console.error("Error adding KPI: ", error);
+                }
+            }
+        }
+
+        async function handleDeleteKpi(kpiId, kpiName) {
+            // Using a simple custom modal instead of confirm()
+            const confirmed = await customConfirm(`Are you sure you want to delete "${kpiName}"? This will also delete all completion history for this KPI.`);
+            
+            if (confirmed && isAuthReady && userId) {
+                try {
+                    // 1. Delete the KPI document
+                    await deleteDoc(doc(db, `artifacts/${appId}/users/${userId}/kpis`, kpiId));
+                    
+                    // 2. Delete all completions for this KPI (batched write)
+                    const completionsQuery = query(
+                        collection(db, `artifacts/${appId}/users/${userId}/completions`)
+                    );
+                    const querySnapshot = await getDocs(completionsQuery);
+                    
+                    const batch = writeBatch(db);
+                    querySnapshot.forEach((docSnap) => {
+                        // Check if the KPI exists in this day's completions
+                        if (docSnap.data()[kpiId] !== undefined) {
+                            const dayRef = docSnap.ref;
+                            // Use FieldValue.delete() to remove the kpiId field from the document
+                            batch.update(dayRef, { [kpiId]: deleteField() });
+                        }
+                    });
+                    
+                    await batch.commit();
+                    console.log("KPI and all associated completions deleted.");
+
+                } catch (error) {
+                    console.error("Error deleting KPI: ", error);
+                }
+            }
+        }
+
+        // Custom confirm dialog
+        function customConfirm(message) {
+            return new Promise((resolve) => {
+                const modal = document.createElement('div');
+                modal.className = 'modal';
+                modal.style.display = 'block';
+                modal.innerHTML = `
+                    <div class="modal-content">
+                        <p class="text-lg mb-6">${message}</p>
+                        <div class="flex justify-end space-x-3">
+                            <button id="confirm-cancel" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg">Cancel</button>
+                            <button id="confirm-ok" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg">Delete</button>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+
+                document.getElementById('confirm-ok').onclick = () => {
+                    document.body.removeChild(modal);
+                    resolve(true);
+                };
+                document.getElementById('confirm-cancel').onclick = () => {
+                    document.body.removeChild(modal);
+                    resolve(false);
+                };
+            });
+        }
+
+
+        async function handleToggleCompletion(kpiId, dateStr, isCompleted) {
+            if (!isAuthReady || !userId) return;
+
+            const docRef = doc(db, `artifacts/${appId}/users/${userId}/completions`, dateStr);
+            try {
+                // Use setDoc with merge:true to create/update the document
+                // and update just the one field for the kpiId
+                await setDoc(docRef, {
+                    [kpiId]: isCompleted
+                }, { merge: true });
+            } catch (error) {
+                console.error("Error updating completion: ", error);
+                // Revert UI on error
+                const checkbox = document.getElementById(`kpi-${kpiId}-${dateStr}`);
+                if (checkbox) checkbox.checked = !isCompleted;
+            }
+        }
+        
+        function handleTogglePinVisibility(btn) {
+            const targetId = btn.dataset.target;
+            const targetInput = document.getElementById(targetId);
+            if (!targetInput) return;
+
+            if (targetInput.type === 'password') {
+                targetInput.type = 'text';
+                btn.innerHTML = icons.eyeOff;
+            } else {
+                targetInput.type = 'password';
+                btn.innerHTML = icons.eye;
+            }
+        }
+
+        // Attaches pin toggle listeners to a container
+        function attachPinToggleListeners(containerId) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            // Set initial icons
+            container.querySelectorAll('.toggle-pin-visibility').forEach(btn => {
+                btn.innerHTML = icons.eye;
+            });
+
+            // Add one-time listener to container
+            if (!container.dataset.pinListenerAttached) {
+                container.addEventListener('click', (e) => {
+                    const toggleBtn = e.target.closest('.toggle-pin-visibility');
+                    if (toggleBtn) {
+                        handleTogglePinVisibility(toggleBtn);
+                        return;
+                    }
+                });
+                container.dataset.pinListenerAttached = 'true';
+            }
+        }
+
+
+        // --- Auth Form Listeners (only attached once) ---
+        let authListenersAttached = false;
+        function attachAuthFormListeners() {
+            if (authListenersAttached) return;
+            
+            // Set initial icons and listeners for login/signup
+            attachPinToggleListeners('auth-container');
+
+            // Submit listeners
+            document.getElementById('login-form')?.addEventListener('submit', handleLoginEmail);
+            document.getElementById('signup-form')?.addEventListener('submit', handleSignUp);
+            
+            // Click listeners for toggles
+            document.getElementById('auth-container')?.addEventListener('click', (e) => {
+                const signupBtn = e.target.closest('#show-signup-btn');
+                if (signupBtn) {
+                    document.getElementById('login-view').style.display = 'none';
+                    document.getElementById('signup-view').style.display = 'block';
+                    clearAuthError();
+                    clearAuthSuccess();
+                    return;
+                }
+                
+                const loginBtn = e.target.closest('#show-login-btn');
+                if (loginBtn) {
+                    document.getElementById('login-view').style.display = 'block';
+                    document.getElementById('signup-view').style.display = 'none';
+                    clearAuthError();
+                    clearAuthSuccess();
+                    return;
+                }
+                
+                // Toggle pin is now handled by attachPinToggleListeners
+            });
+
+            authListenersAttached = true;
+        }
+
+        // --- Global Event Listeners (Event Delegation) ---
+
+        // Logout Button
+        document.getElementById('logout-btn').addEventListener('click', handleLogout);
+
+        // Navigation
+        document.querySelector('nav').addEventListener('click', (e) => {
+            const navButton = e.target.closest('.nav-button');
+            if (navButton && navButton.dataset.view) {
+                currentView = navButton.dataset.view;
+                renderCurrentView();
+                return;
+            }
+            // Handle inline nav button
+            const inlineNavButton = e.target.closest('.nav-button-inline');
+            if (inlineNavButton && inlineNavButton.dataset.view) {
+                currentView = inlineNavButton.dataset.view;
+                renderCurrentView();
+                return;
+            }
+        });
+
+        // Main content clicks
+        document.getElementById('view-container').addEventListener('click', (e) => {
+            // Toggle completion on "Today" view
+            const checkbox = e.target.closest('.toggle-completion');
+            if (checkbox) {
+                handleToggleCompletion(checkbox.dataset.kpiId, checkbox.dataset.dateStr, checkbox.checked);
+                return;
+            }
+            
+            // Delete KPI on "Manage" view
+            const deleteBtn = e.target.closest('.delete-kpi-btn');
+            if (deleteBtn) {
+                handleDeleteKpi(deleteBtn.dataset.kpiId, deleteBtn.dataset.kpiName);
+                return;
+            }
+            
+            // Calendar month navigation
+            const prevMonthBtn = e.target.closest('#prev-month');
+            if (prevMonthBtn) {
+                calendarDate.setMonth(calendarDate.getMonth() - 1);
+                renderCalendarView();
+                return;
+            }
+            const nextMonthBtn = e.target.closest('#next-month');
+            if (nextMonthBtn) {
+                calendarDate.setMonth(calendarDate.getMonth() + 1);
+                renderCalendarView();
+                return;
+            }
+
+            // Click on calendar day
+            const dayBtn = e.target.closest('.calendar-day');
+            if (dayBtn && dayBtn.dataset.date) {
+                showDayModal(dayBtn.dataset.date);
+                return;
+            }
+        });
+        
+        document.getElementById('view-container').addEventListener('submit', (e) => {
+            // Add KPI form
+            if (e.target.id === 'add-kpi-form') {
+                handleAddKpi(e);
+                return;
+            }
+        });
+
+        // Modal Listeners
+        const modal = document.getElementById('day-modal');
+        const modalClose = document.getElementById('modal-close');
+
+        modalClose.onclick = () => {
+            modal.style.display = 'none';
+        }
+        window.onclick = (event) => {
+            if (event.target == modal) {
+                modal.style.display = 'none';
+            }
+        }
+
+        function showDayModal(dateStr) {
+            const date = new Date(dateStr + 'T00:00:00'); // Ensure local time
+            const friendlyDate = date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+            
+            document.getElementById('modal-title').textContent = `Edit Targets for ${friendlyDate}`;
+            const modalBody = document.getElementById('modal-body');
+            const dayCompletions = completions[dateStr] || {};
+
+            if (kpis.length === 0) {
+                modalBody.innerHTML = `<p class="text-gray-500">No KPIs were tracked on this day.</p>`;
+            } else {
+                modalBody.innerHTML = kpis.map(kpi => {
+                    const isCompleted = dayCompletions[kpi.id] === true;
+                    return `
+                        <label for="kpi-${kpi.id}-${dateStr}" class="flex items-center justify-between p-4 bg-white shadow rounded-lg mb-3 cursor-pointer transition-all ${isCompleted ? 'bg-green-50 border-green-300' : 'hover:bg-gray-50'}">
+                            <span class="text-lg font-medium ${isCompleted ? 'text-green-800' : ''}">${kpi.name}</span>
+                            <input 
+                                id="kpi-${kpi.id}-${dateStr}"
+                                type="checkbox" 
+                                class="custom-checkbox toggle-completion"
+                                data-kpi-id="${kpi.id}"
+                                data-date-str="${dateStr}"
+                                ${isCompleted ? 'checked' : ''}
+                            >
+                        </label>
+                    `;
+                }).join('');
+            }
+            modal.style.display = 'block';
+        }
+
+        // Listener for modal checkboxes
+        document.getElementById('modal-body').addEventListener('click', (e) => {
+            const checkbox = e.target.closest('.toggle-completion');
+            if (checkbox) {
+                handleToggleCompletion(checkbox.dataset.kpiId, checkbox.dataset.dateStr, checkbox.checked);
+                // Also update the main view if we're editing today
+                if (checkbox.dataset.dateStr === getTodayDateString()) {
+                    const todayCheckbox = document.getElementById(`kpi-${checkbox.dataset.kpiId}-${checkbox.dataset.dateStr}`);
+                    if (todayCheckbox) {
+                        todayCheckbox.checked = checkbox.checked;
+                        // Trigger style change
+                        const label = todayCheckbox.closest('label');
+                        if (label) {
+                            label.classList.toggle('bg-green-50', checkbox.checked);
+                            label.classList.toggle('border-green-300', checkbox.checked);
+                            label.querySelector('span').classList.toggle('text-green-800', checkbox.checked);
+                        }
+                    }
+                }
+            }
+        });
+
+        // --- Initial Load ---
+        // The onAuthStateChanged listener handles the initial render.
+
+    </script>
+
+</body>
+</html>
+

@@ -1,0 +1,2030 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Dashboard</title>
+    
+    <!-- PWA Manifest Link -->
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Favicon Link -->
+    <link rel="icon" href="./favicon.ico" type="image/png">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- ADDED: Chart.js Library -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7fafc; /* gray-100 */
+        }
+        
+        /* Custom spinner */
+        #loading-spinner {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #09f;
+            animation: spin 1s ease infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Nav button active state */
+        .super-nav-button.active, .sub-nav-button.active {
+            border-color: #2563eb; /* blue-600 */
+            color: #2563eb;
+        }
+
+        /* Hide app/auth containers by default */
+        #app, #auth-container, #signup-container {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+        #app.ready, #auth-container.ready, #signup-container.ready {
+            display: block;
+            opacity: 1;
+        }
+
+        /* Full-screen auth container */
+        .auth-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 1.5rem;
+        }
+        .auth-box {
+            width: 100%;
+            max-width: 400px;
+        }
+
+        /* Calendar styles */
+        .calendar-day {
+            min-height: 100px;
+            position: relative;
+        }
+        .calendar-day.other-month {
+            background-color: #f9fafb; /* gray-50 */
+            color: #d1d5db; /* gray-300 */
+        }
+        .day-progress-bar {
+            position: absolute;
+            bottom: 4px;
+            left: 4px;
+            right: 4px;
+            height: 6px;
+            background-color: #e5e7eb; /* gray-200 */
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .day-progress-fill {
+            height: 100%;
+            background-color: #22c55e; /* green-500 */
+            transition: width 0.3s ease;
+        }
+        .calendar-day.today .day-number {
+            background-color: #2563eb;
+            color: white;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+        }
+        
+        /* Modal styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.4);
+            animation: fadeIn 0.3s;
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 10% auto;
+            padding: 24px;
+            border: 1px solid #888;
+            width: 90%;
+            max-width: 500px;
+            border-radius: 16px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            animation: slideIn 0.3s;
+        }
+        .modal-close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideIn {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        /* Custom Checkbox (for KPI Tracker) */
+        .custom-checkbox {
+            appearance: none;
+            background-color: #fff;
+            margin: 0;
+            font: inherit;
+            color: currentColor;
+            width: 1.5em;
+            height: 1.5em;
+            border: 0.15em solid #d1d5db; /* gray-300 */
+            border-radius: 0.5em;
+            transform: translateY(-0.075em);
+            display: grid;
+            place-content: center;
+            cursor: pointer;
+            transition: background-color 0.1s ease-in-out, border-color 0.1s ease-in-out;
+        }
+        .custom-checkbox::before {
+            content: "";
+            width: 0.75em;
+            height: 0.75em;
+            transform: scale(0);
+            transition: 120ms transform ease-in-out;
+            box-shadow: inset 1em 1em #2563eb; /* blue-600 */
+            transform-origin: center;
+            clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+        }
+        .custom-checkbox:checked {
+            background-color: #2563eb;
+            border-color: #2563eb;
+        }
+        .custom-checkbox:checked::before {
+            transform: scale(1.2);
+            box-shadow: inset 1em 1em white;
+        }
+
+        /* PIN Toggle Button */
+        .toggle-pin-visibility {
+            width: 2.5rem; /* w-10 */
+            height: 2.5rem; /* h-10 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        /* Utility classes for confirm modal buttons */
+        .btn {
+            font-weight: bold;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem; /* rounded-lg */
+            transition: background-color 0.2s;
+        }
+        .btn:hover {
+             filter: brightness(90%);
+        }
+        /* Badge styling */
+        .badge {
+            display: inline-flex; /* Use inline-flex for alignment with icons */
+            align-items: center;
+        }
+    </style>
+</head>
+<body class="antiasliased text-gray-800">
+
+    <!-- Loading Spinner -->
+    <div id="loading-spinner">
+        <div class="spinner"></div>
+    </div>
+
+    <!-- Auth Container (Login/Sign Up for new/logged-out users) -->
+    <div id="auth-container" class="auth-wrapper">
+        <div class="auth-box">
+            <!-- Login View -->
+            <div id="login-view">
+                <!-- Auth Success Message -->
+                <div id="auth-success" class="mb-4 p-4 bg-green-100 text-green-700 rounded-lg" style="display: none;"></div>
+            
+                <form id="login-form" class="bg-white shadow-lg rounded-2xl p-6 md:p-8">
+                    <h2 class="text-3xl font-bold text-center text-gray-900 mb-6">Welcome Back</h2>
+                    <div class="mb-4">
+                        <label for="login-username" class="block text-sm font-medium text-gray-700">Username</label>
+                        <input type="text" id="login-username" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                    </div>
+                    <div class="mb-6">
+                        <label for="login-pin" class="block text-sm font-medium text-gray-700">4-Digit PIN</label>
+                        <div class="relative mt-1">
+                            <input type="password" id="login-pin" inputmode="numeric" maxlength="4" class="block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 pr-10" required>
+                            <button type="button" class="toggle-pin-visibility absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" data-target="login-pin">
+                                <!-- Icon will be injected -->
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors">
+                        <span>Sign In</span>
+                    </button>
+                    <p class="text-center text-sm text-gray-500 mt-6">
+                        Don't have an account? 
+                        <button type="button" id="show-signup-btn" class="font-medium text-blue-600 hover:text-blue-500">Sign Up</button>
+                    </p>
+                </form>
+            </div>
+            
+            <!-- Sign Up View -->
+            <div id="signup-view" style="display: none;">
+                <form id="signup-form" class="bg-white shadow-lg rounded-2xl p-6 md:p-8">
+                    <h2 class="text-3xl font-bold text-center text-gray-900 mb-6">Create Account</h2>
+                    <div class="mb-4">
+                        <label for="signup-username" class="block text-sm font-medium text-gray-700">Username</label>
+                        <input type="text" id="signup-username" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="signup-email" class="block text-sm font-medium text-gray-700">Email</label>
+                        <input type="email" id="signup-email" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="signup-pin" class="block text-sm font-medium text-gray-700">4-Digit PIN</label>
+                        <div class="relative mt-1">
+                            <input type="password" id="signup-pin" inputmode="numeric" maxlength="4" class="block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 pr-10" required>
+                            <button type="button" class="toggle-pin-visibility absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" data-target="signup-pin">
+                                <!-- Icon will be injected -->
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mb-6">
+                        <label for="signup-pin-confirm" class="block text-sm font-medium text-gray-700">Confirm PIN</label>
+                        <div class="relative mt-1">
+                            <input type="password" id="signup-pin-confirm" inputmode="numeric" maxlength="4" class="block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 pr-10" required>
+                            <button type="button" class="toggle-pin-visibility absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" data-target="signup-pin-confirm">
+                                <!-- Icon will be injected -->
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors">
+                        <span>Create Account</span>
+                    </button>
+                    <p class="text-center text-sm text-gray-500 mt-6">
+                        Already have an account? 
+                        <button type="button" id="show-login-btn" class="font-medium text-blue-600 hover:text-blue-500">Sign In</button>
+                    </p>
+                </form>
+            </div>
+            
+            <!-- Auth Error Message -->
+            <div id="auth-error" class="mt-4 p-4 bg-red-100 text-red-700 rounded-lg" style="display: none;"></div>
+        </div>
+    </div>
+
+    <!-- Sign Up Container (For existing anonymous users to *link* their account) -->
+    <div id="signup-container" class="auth-wrapper">
+        <div class="auth-box">
+            <form id="link-form" class="bg-white shadow-lg rounded-2xl p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-center text-gray-900 mb-6">Secure Your Account</h2>
+                <p class="text-center text-gray-600 mb-6">To sync your data across devices, please create a permanent account. Your existing streaks and history will be saved.</p>
+                <div class="mb-4">
+                    <label for="link-username" class="block text-sm font-medium text-gray-700">Username</label>
+                    <input type="text" id="link-username" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                </div>
+                <div class="mb-4">
+                    <label for="link-email" class="block text-sm font-medium text-gray-700">Email</label>
+                    <input type="email" id="link-email" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                </div>
+                <div class="mb-4">
+                    <label for="link-pin" class="block text-sm font-medium text-gray-700">4-Digit PIN</label>
+                    <div class="relative mt-1">
+                        <input type="password" id="link-pin" inputmode="numeric" maxlength="4" class="block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 pr-10" required>
+                        <button type="button" class="toggle-pin-visibility absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" data-target="link-pin">
+                            <!-- Icon will be injected -->
+                        </button>
+                    </div>
+                </div>
+                <div class="mb-6">
+                    <label for="link-pin-confirm" class="block text-sm font-medium text-gray-700">Confirm PIN</label>
+                    <div class="relative mt-1">
+                        <input type="password" id="link-pin-confirm" inputmode="numeric" maxlength="4" class="block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 pr-10" required>
+                        <button type="button" class="toggle-pin-visibility absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" data-target="link-pin-confirm">
+                            <!-- Icon will be injected -->
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors">
+                    <span>Save & Continue</span>
+                </button>
+                <div id="link-error" class="mt-4 p-4 bg-red-100 text-red-700 rounded-lg" style="display: none;"></div>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- Main Application Wrapper -->
+    <div id="app" class="max-w-4xl mx-auto p-4 md:p-8">
+
+        <!-- Header -->
+        <header class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-900">Personal Dashboard</h1>
+                <p id="auth-info" class="text-sm text-gray-500 mt-1 break-all">Loading user...</p>
+            </div>
+            <button id="logout-btn" class="w-full md:w-auto mt-4 md:mt-0 bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors" style="display: none;">
+                <!-- Logout icon will be injected by JS -->
+                <span>Log Out</span>
+            </button>
+        </header>
+
+        <!-- Super Navigation -->
+        <nav id="super-nav" class="flex space-x-2 mb-2 border-b border-gray-200 overflow-x-auto">
+             <button data-super-view="activity" class="super-nav-button py-3 px-4 font-semibold text-sm md:text-lg border-b-2 border-transparent whitespace-nowrap">Activity Tracker</button>
+             <button data-super-view="expense" class="super-nav-button py-3 px-4 font-semibold text-sm md:text-lg border-b-2 border-transparent whitespace-nowrap">Expense Tracker</button>
+        </nav>
+
+        <!-- Sub Navigation -->
+        <nav id="sub-nav" class="flex space-x-2 mb-6 border-b border-gray-200 overflow-x-auto">
+             <!-- Sub-nav content is dynamically loaded by JS -->
+        </nav>
+
+        <!-- Main Content Area -->
+        <main id="view-container">
+            <!-- Views will be rendered here -->
+        </main>
+
+    </div>
+
+    <!-- Day Modal (for KPI Tracker) -->
+    <div id="day-modal" class="modal">
+        <div class="modal-content">
+            <span id="modal-close" class="modal-close">&times;</span>
+            <h2 id="modal-title" class="text-2xl font-semibold mb-4">Edit Day</h2>
+            <div id="modal-body">
+                <!-- KPI list will be injected here -->
+            </div>
+        </div>
+    </div>
+
+
+    <script type="module">
+        // --- Firebase Imports ---
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, signInAnonymously, onAuthStateChanged,
+            signOut, EmailAuthProvider, linkWithCredential, 
+            signInWithEmailAndPassword, createUserWithEmailAndPassword,
+            setPersistence, browserLocalPersistence
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, doc, addDoc, setDoc, deleteDoc, onSnapshot, 
+            collection, query, where, getDocs, Timestamp, writeBatch,
+            deleteField, orderBy, getDoc
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Firebase Config & Init ---
+        let firebaseConfig;
+        
+        // !!!!!!!!!!!!!!! IMPORTANT !!!!!!!!!!!!!!!
+        // PASTE YOUR REAL FIREBASE CONFIG OBJECT HERE
+        firebaseConfig = {
+            apiKey: "AIzaSyBkxxbk9VYBJ9chmTv6Z_SwhiwfvgovYqg",
+  authDomain: "daily-tracker-bhavit.firebaseapp.com",
+  projectId: "daily-tracker-bhavit",
+  storageBucket: "daily-tracker-bhavit.firebasestorage.app",
+  messagingSenderId: "637284304847",
+  appId: "1:637284304847:web:3a61253abc5f7ef03274ba",
+  measurementId: "G-97GDX8FGKP"
+        };
+        
+        let app;
+        let auth;
+        let db;
+
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+        } catch (e) {
+            console.error("Firebase initialization failed:", e);
+            document.getElementById('loading-spinner').innerHTML = 'Error: Could not initialize Firebase. Please check your config.';
+            throw new Error("Firebase init failed.");
+        }
+        
+        // --- App ID (for Firestore paths) ---
+        // Changed back to the original ID to load existing data
+        const appId = 'daily-tracker-app'; 
+
+        // --- INLINE SVGs for Icons ---
+        const icons = {
+            check: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`,
+            trash: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
+            plus: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`,
+            badge: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+            trophy: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V22h4v-7.34"/><path d="M8 16h8"/><path d="M12 16V9m6-3v6a6 6 0 0 1-12 0V6a6 6 0 0 1 12 0Z"/></svg>`,
+            chevronLeft: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`,
+            chevronRight: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
+            logout: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>`,
+            eye: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+            eyeOff: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="m10.73 10.73 2.54 2.54a3.003 3.003 0 0 0 2.54-2.54l2.54-2.54A7.1 7.1 0 0 0 12 5c-4.66 0-8 5-8 7a9.3 9.3 0 0 0 2.48 3.88l1.4-1.4A4.6 4.6 0 0 1 6.8 12c.9-1.9 2.8-4 5.2-4a5.2 5.2 0 0 1 3.2 1.13l-1.18 1.18Z"/><path d="M12 19a9.3 9.3 0 0 1-4.32-1.11l-1.1-1.1a12 12 0 0 1-2.48-3.88c0-2 3.34-7 8-7a7.1 7.1 0 0 1 4.3 1.33l-1.4 1.4a4.6 4.6 0 0 0-3.8-2.33c-2.4 0-4.3 2.1-5.2 4a4.6 4.6 0 0 0 1.18 2.38l-1.18 1.18A9.3 9.3 0 0 1 12 19Z"/><path d="m2 2 20 20"/></svg>`,
+            upload: `<svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true"><path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>`,
+            scan: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12a5 5 0 0 1 5-5"/><path d="M12 17a5 5 0 0 0 5-5"/><path d="M7 12a5 5 0 0 0 5 5"/><path d="M12 7a5 5 0 0 1 5 5"/></svg>`,
+            paste: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>`
+        };
+
+        // --- App State ---
+        let userId = null;
+        let isAuthReady = false;
+        let currentSuperView = 'activity'; // 'activity' or 'expense'
+        let currentSubView = 'today'; // Default sub-view for activity
+        
+        // KPI Tracker State
+        let kpis = []; 
+        let completions = {}; 
+        let calendarDate = new Date(); 
+        let kpiUnsubscribe = null;
+        let completionsUnsubscribe = null;
+
+        // Expense Tracker State
+        let expenses = []; 
+        let categories = []; 
+        let expensesUnsubscribe = null;
+        let categoriesUnsubscribe = null;
+        let categoryChartInstance = null; // For Chart.js
+
+        // Scanner State
+        let base64ImageData = null;
+        let mimeType = null;
+        
+        // --- Auth Handling ---
+        setPersistence(auth, browserLocalPersistence) // Reverted back to local for general compatibility
+            .catch((error) => console.error("Setting persistence failed:", error));
+        
+        onAuthStateChanged(auth, async (user) => {
+            const loader = document.getElementById('loading-spinner');
+            const appEl = document.getElementById('app');
+            const authEl = document.getElementById('auth-container');
+            const signupEl = document.getElementById('signup-container');
+
+            // Clear all listeners before switching users
+            if (kpiUnsubscribe) kpiUnsubscribe();
+            if (completionsUnsubscribe) completionsUnsubscribe();
+            if (expensesUnsubscribe) expensesUnsubscribe();
+            if (categoriesUnsubscribe) categoriesUnsubscribe();
+            if (categoryChartInstance) categoryChartInstance.destroy(); // Destroy chart on logout
+
+            if (user) {
+                userId = user.uid;
+                isAuthReady = true;
+
+                if (user.isAnonymous) {
+                    // 1. User is anonymous (legacy account) -> Force linking
+                    console.log("User is anonymous. Forcing account link.");
+                    document.getElementById('auth-info').textContent = `User ID: ${userId} (Guest)`;
+                    loader.style.display = 'none';
+                    appEl.classList.remove('ready');
+                    authEl.classList.remove('ready');
+                    signupEl.classList.add('ready'); // Show link account form
+                    
+                    attachPinToggleListeners('signup-container');
+                    document.getElementById('link-form').addEventListener('submit', handleLinkAccount);
+
+                } else {
+                    // 2. User is fully logged in (Email/PIN).
+                    console.log("User authenticated:", userId);
+                    document.getElementById('logout-btn').style.display = 'flex';
+                    document.getElementById('logout-btn').innerHTML = `${icons.logout} <span>Log Out</span>`;
+                    
+                    // Fetch profile to get username
+                    try {
+                        // *** FIXED PATH: Added '/data' segment ***
+                        const profileDoc = await getDoc(doc(db, `artifacts/${appId}/users/${user.uid}/profile/data`));
+                        if (profileDoc.exists()) {
+                            document.getElementById('auth-info').textContent = `Logged in as: ${profileDoc.data().username} (${user.email})`;
+                        } else {
+                            document.getElementById('auth-info').textContent = `Logged in as: ${user.email}`;
+                        }
+                    } catch (err) {
+                        console.error("Error fetching user profile:", err);
+                        document.getElementById('auth-info').textContent = `Logged in as: ${user.email}`;
+                    }
+                    
+                    loader.style.display = 'none';
+                    appEl.classList.add('ready'); // Show the main app
+                    authEl.classList.remove('ready');
+                    signupEl.classList.remove('ready');
+
+                    initializeAppState();
+                }
+
+            } else {
+                // 3. No user. Show Login/Sign Up page.
+                console.log("No user. Showing auth page.");
+                userId = null;
+                isAuthReady = false;
+
+                // Reset all state
+                kpis = [];
+                completions = {};
+                expenses = [];
+                categories = [];
+                currentSuperView = 'activity'; // Reset view state
+                currentSubView = 'today';
+
+                loader.style.display = 'none';
+                appEl.classList.remove('ready');
+                authEl.classList.add('ready'); // Show the auth forms
+                signupEl.classList.remove('ready');
+
+                attachAuthFormListeners();
+            }
+        });
+        
+        // --- State Initialization ---
+        function initializeAppState() {
+            // Check for a shared file (from PWA share)
+            checkSharedFile(); 
+
+            // NEW: Check for URL parameters
+            handleUrlParameters();
+            
+            // Start all data listeners
+            listenForKPIs();
+            listenForCompletions();
+            listenForCategories(); 
+            listenForExpenses();
+            
+            // Render the navigation and default view
+            renderNavigation(); 
+            renderCurrentView();
+        }
+        
+        // --- Date Utilities ---
+        function getTodayDateString() {
+            return new Date().toISOString().split('T')[0]; // 'YYYY-MM-DD'
+        }
+
+        // --- Firestore Listeners (Now unified) ---
+        function listenForKPIs() {
+            if (!isAuthReady || !userId) return;
+            if (kpiUnsubscribe) kpiUnsubscribe(); 
+
+            const kpiQuery = query(
+                collection(db, `artifacts/${appId}/users/${userId}/kpis`)
+            );
+
+            kpiUnsubscribe = onSnapshot(kpiQuery, (snapshot) => {
+                kpis = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                console.log("KPIs updated:", kpis);
+                // Only re-render if the current view needs KPIs
+                if(currentSuperView === 'activity' && (currentSubView === 'today' || currentSubView === 'calendar' || currentSubView === 'streaks' || currentSubView === 'manage')) {
+                    renderCurrentView();
+                }
+            }, (error) => console.error("Error listening for KPIs:", error));
+        }
+
+        function listenForCompletions() {
+            if (!isAuthReady || !userId) return;
+            if (completionsUnsubscribe) completionsUnsubscribe();
+
+            const completionsQuery = query(
+                collection(db, `artifacts/${appId}/users/${userId}/completions`)
+            );
+
+            completionsUnsubscribe = onSnapshot(completionsQuery, (snapshot) => {
+                completions = {};
+                snapshot.docs.forEach(doc => {
+                    completions[doc.id] = doc.data();
+                });
+                console.log("Completions updated");
+                 // Only re-render if the current view needs completions
+                if(currentSuperView === 'activity' && (currentSubView === 'today' || currentSubView === 'calendar' || currentSubView === 'streaks')) {
+                    renderCurrentView();
+                }
+            }, (error) => console.error("Error listening for completions:", error));
+        }
+        
+        function listenForCategories() {
+            if (!isAuthReady || !userId) return;
+            if (categoriesUnsubscribe) categoriesUnsubscribe();
+
+            const catQuery = query(
+                collection(db, `artifacts/${appId}/users/${userId}/categories`),
+                orderBy("name")
+            );
+
+            categoriesUnsubscribe = onSnapshot(catQuery, async (snapshot) => {
+                const currentCategoryCount = categories.length; // Store count before update
+                categories = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })); // Directly replace the array
+                console.log("Categories updated:", categories);
+
+                // Add defaults only if the user *just* got created (had no categories before and now has none from DB)
+                // Add check for hasPendingWrites to avoid adding defaults during local writes
+                if (categories.length === 0 && currentCategoryCount === 0 && isAuthReady && userId && !snapshot.metadata.hasPendingWrites) {
+                    await addDefaultCategories();
+                } else if (currentSuperView === 'expense') {
+                     // Only re-render if the current view needs categories
+                     if(currentSubView === 'add' || currentSubView === 'categories' || currentSubView === 'summary') {
+                         renderCurrentView(); 
+                     }
+                }
+            }, (error) => console.error("Error listening for categories:", error));
+        }
+
+
+        async function addDefaultCategories() {
+            console.log("No categories found, adding defaults...");
+            const defaultCategories = [
+                { name: 'FOOD', keywords: ['FOOD', 'F', 'LUNCH', 'DINNER', 'EAT', 'ZOMATO', 'SWIGGY'] },
+                { name: 'SHOPPING', keywords: ['SHOPPING', 'S', 'AMAZON', 'FLIPKART'] },
+                { name: 'RENT', keywords: ['RENT', 'R'] },
+                { name: 'BILLS', keywords: ['BILLS', 'B', 'ELECTRICITY', 'INTERNET', 'PHONEPE'] },
+                { name: 'TRAVEL', keywords: ['TRAVEL', 'T', 'UBER', 'OLA', 'FLIGHT'] },
+                { name: 'UNCATEGORIZED', keywords: ['UNCATEGORIZED', 'U'] }
+            ];
+            
+            try {
+                const batch = writeBatch(db);
+                const collectionRef = collection(db, `artifacts/${appId}/users/${userId}/categories`);
+                defaultCategories.forEach(cat => {
+                    const docRef = doc(collectionRef); 
+                    batch.set(docRef, cat);
+                });
+                await batch.commit();
+                console.log("Default categories added.");
+                // The listener will pick this up automatically
+            } catch (error) {
+                console.error("Error adding default categories: ", error);
+            }
+        }
+        
+        function listenForExpenses() {
+            if (!isAuthReady || !userId) return;
+            if (expensesUnsubscribe) expensesUnsubscribe();
+
+            const expensesQuery = query(
+                collection(db, `artifacts/${appId}/users/${userId}/expenses`),
+                orderBy("timestamp", "desc")
+            );
+
+            expensesUnsubscribe = onSnapshot(expensesQuery, (snapshot) => {
+                expenses = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                console.log("Expenses updated:", expenses);
+                 // Only re-render if the current view needs expenses
+                if (currentSuperView === 'expense' && (currentSubView === 'list' || currentSubView === 'summary')) {
+                     renderCurrentView();
+                }
+            }, (error) => console.error("Error listening for expenses:", error));
+        }
+
+        // --- Navigation Rendering ---
+        function renderNavigation() {
+            const superNav = document.getElementById('super-nav');
+            const subNav = document.getElementById('sub-nav');
+            
+            // Highlight active super nav
+            superNav.querySelectorAll('.super-nav-button').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.superView === currentSuperView);
+            });
+
+            // Populate sub nav based on super nav
+            if (currentSuperView === 'activity') {
+                subNav.innerHTML = `
+                    <button data-sub-view="today" class="sub-nav-button py-3 px-4 font-medium text-sm md:text-base border-b-2 border-transparent whitespace-nowrap">Today</button>
+                    <button data-sub-view="calendar" class="sub-nav-button py-3 px-4 font-medium text-sm md:text-base border-b-2 border-transparent whitespace-nowrap">Calendar</button>
+                    <button data-sub-view="streaks" class="sub-nav-button py-3 px-4 font-medium text-sm md:text-base border-b-2 border-transparent whitespace-nowrap">Streaks</button>
+                    <button data-sub-view="manage" class="sub-nav-button py-3 px-4 font-medium text-sm md:text-base border-b-2 border-transparent whitespace-nowrap">Manage KPIs</button>
+                `;
+            } else { // Expense Tracker
+                subNav.innerHTML = `
+                    <button data-sub-view="add" class="sub-nav-button py-3 px-4 font-medium text-sm md:text-base border-b-2 border-transparent whitespace-nowrap">Add Expense</button>
+                    <button data-sub-view="list" class="sub-nav-button py-3 px-4 font-medium text-sm md:text-base border-b-2 border-transparent whitespace-nowrap">Full List</button>
+                    <button data-sub-view="summary" class="sub-nav-button py-3 px-4 font-medium text-sm md:text-base border-b-2 border-transparent whitespace-nowrap">Summary</button>
+                    <button data-sub-view="categories" class="sub-nav-button py-3 px-4 font-medium text-sm md:text-base border-b-2 border-transparent whitespace-nowrap">Categories</button>
+                `;
+            }
+            
+            // Highlight active sub nav
+            subNav.querySelectorAll('.sub-nav-button').forEach(btn => {
+                 btn.classList.toggle('active', btn.dataset.subView === currentSubView);
+            });
+        }
+
+
+        // --- View Rendering ---
+        function renderCurrentView() {
+            if (!isAuthReady) return; 
+            
+            // Ensure navigation highlights are correct
+            renderNavigation(); 
+            
+            const container = document.getElementById('view-container');
+            container.innerHTML = ''; // Clear previous view
+            
+            // Destroy chart if we are navigating away from the summary
+            if (currentSuperView !== 'expense' || currentSubView !== 'summary') {
+                if (categoryChartInstance) {
+                    categoryChartInstance.destroy();
+                    categoryChartInstance = null;
+                }
+            }
+            
+            // Determine which view function to call based on super and sub view
+            if (currentSuperView === 'activity') {
+                switch (currentSubView) {
+                    case 'today': renderTodayView(container); break;
+                    case 'calendar': renderCalendarView(container); break;
+                    case 'streaks': renderStreaksView(container); break;
+                    case 'manage': renderManageView(container); break;
+                    default: renderTodayView(container); // Fallback
+                }
+            } else { // Expense Tracker
+                 switch (currentSubView) {
+                    case 'add': renderAddExpenseView(container); break;
+                    case 'list': renderExpenseListView(container); break;
+                    case 'summary': renderSummaryView(container); break;
+                    case 'categories': renderCategoriesView(container); break;
+                    default: renderAddExpenseView(container); // Fallback
+                }
+            }
+        } 
+
+        // --- View Functions (KPI Tracker: today, calendar, streaks, manage) ---
+        function renderTodayView(container) {
+            const todayStr = getTodayDateString();
+            const todayCompletions = completions[todayStr] || {};
+            let kpiHtml;
+            if (kpis.length === 0) {
+                 kpiHtml = `<p class="text-gray-500 text-center">No KPIs added yet. Go to 'Manage KPIs' to add one.</p>`;
+            } else {
+                kpiHtml = kpis.map(kpi => {
+                    const isCompleted = todayCompletions[kpi.id] === true;
+                    return `
+                        <label for="kpi-${kpi.id}-${todayStr}" class="flex items-center justify-between p-4 bg-white shadow rounded-lg mb-3 cursor-pointer transition-all ${isCompleted ? 'bg-green-50 border-green-300' : 'hover:bg-gray-50'}">
+                            <span class="text-lg font-medium ${isCompleted ? 'text-green-800' : ''}">${kpi.name}</span>
+                            <input 
+                                id="kpi-${kpi.id}-${todayStr}"
+                                type="checkbox" 
+                                class="custom-checkbox toggle-completion"
+                                data-kpi-id="${kpi.id}"
+                                data-date-str="${todayStr}"
+                                ${isCompleted ? 'checked' : ''}
+                            >
+                        </label>
+                    `;
+                }).join('');
+            }
+             container.innerHTML = `
+                <div class="bg-white shadow-lg rounded-2xl p-6">
+                    <h2 class="text-2xl font-semibold mb-6">Today's Targets (${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })})</h2>
+                    <div id="kpi-list">
+                        ${kpiHtml}
+                    </div>
+                </div>`;
+        }
+        
+        function renderCalendarView(container) { 
+            const now = new Date(calendarDate);
+            now.setDate(1); // Go to the 1st of the month
+            const month = now.getMonth();
+            const year = now.getFullYear();
+            const monthName = now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+            const firstDayOfWeek = now.getDay();
+            const lastDay = new Date(year, month + 1, 0).getDate();
+            let daysHtml = '';
+            
+            for (let i = 0; i < firstDayOfWeek; i++) {
+                daysHtml += `<div class="calendar-day other-month"></div>`;
+            }
+
+            const todayStr = getTodayDateString();
+            for (let day = 1; day <= lastDay; day++) {
+                const dateStr = `${year}-${(month + 1).toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+                const dayCompletions = completions[dateStr] || {};
+                const completedCount = Object.values(dayCompletions).filter(v => v === true).length;
+                const totalKpis = kpis.length;
+                const progress = totalKpis > 0 ? (completedCount / totalKpis) * 100 : 0;
+                const isToday = dateStr === todayStr;
+
+                daysHtml += `
+                    <div class="calendar-day border border-gray-200 p-2 ${isToday ? 'today' : ''} cursor-pointer hover:bg-gray-100" data-date="${dateStr}">
+                        <div class="day-number text-sm font-medium ${isToday ? '' : 'text-gray-600'}">${day}</div>
+                        ${totalKpis > 0 ? `
+                            <div class="text-xs text-gray-500 mt-2">${completedCount}/${totalKpis}</div>
+                            <div class="day-progress-bar">
+                                <div class="day-progress-fill" style="width: ${progress}%;"></div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <div class="bg-white shadow-lg rounded-2xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <button id="prev-month" class="p-2 rounded-full hover:bg-gray-200">${icons.chevronLeft}</button>
+                        <h2 class="text-xl font-semibold">${monthName}</h2>
+                        <button id="next-month" class="p-2 rounded-full hover:bg-gray-200">${icons.chevronRight}</button>
+                    </div>
+                    <div class="grid grid-cols-7 gap-px bg-gray-200 border border-gray-200 rounded-lg overflow-hidden">
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Sun</div>
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Mon</div>
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Tue</div>
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Wed</div>
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Thu</div>
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Fri</div>
+                        <div class="text-center text-xs font-medium text-gray-500 py-2 bg-gray-50">Sat</div>
+                        ${daysHtml}
+                    </div>
+                </div>
+            `;
+         }
+         
+        function renderStreaksView(container) { 
+            let streakHtml;
+            if (kpis.length === 0) {
+                streakHtml = `<p class="text-gray-500 text-center">No KPIs added yet.</p>`;
+            } else {
+                const kpiStreaks = kpis.map(kpi => ({ ...kpi, streak: calculateStreak(kpi.id) }))
+                                      .sort((a, b) => b.streak - a.streak);
+
+                streakHtml = kpiStreaks.map(kpi => `
+                    <div class="flex items-center justify-between p-4 bg-white shadow rounded-lg mb-3">
+                        <span class="text-lg font-medium">${kpi.name}</span>
+                        <div class="flex items-center space-x-4">
+                            ${getStreakBadgeHtml(kpi.streak)}
+                            <span class="text-2xl font-bold text-blue-600">${kpi.streak} ${kpi.streak === 1 ? 'day' : 'days'}</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            container.innerHTML = `
+                <div class="bg-white shadow-lg rounded-2xl p-6">
+                    <h2 class="text-2xl font-semibold mb-6">Current Streaks</h2>
+                    <div id="streak-list">
+                        ${streakHtml}
+                    </div>
+                </div>
+            `;
+         }
+         
+        function renderManageView(container) { 
+            let kpiListHtml;
+            if (kpis.length === 0) {
+                kpiListHtml = `<p class="text-gray-500 text-center col-span-1 md:col-span-2">No KPIs added yet. Add your first one below!</p>`;
+            } else {
+                kpiListHtml = kpis.map(kpi => `
+                    <div class="flex items-center justify-between p-4 bg-white shadow rounded-lg">
+                        <span class="text-lg font-medium">${kpi.name}</span>
+                        <button class="delete-kpi-btn p-2 rounded-full text-gray-400 hover:bg-red-100 hover:text-red-600" data-kpi-id="${kpi.id}" data-kpi-name="${kpi.name}">
+                            ${icons.trash}
+                        </button>
+                    </div>
+                `).join('');
+            }
+            
+            container.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Add KPI Form -->
+                    <div class="bg-white shadow-lg rounded-2xl p-6 h-fit">
+                        <h2 class="text-2xl font-semibold mb-4">Add New KPI</h2>
+                        <form id="add-kpi-form">
+                            <div class="mb-4">
+                                <label for="kpi-name" class="block text-sm font-medium text-gray-700">KPI Name</label>
+                                <input type="text" id="kpi-name" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                            </div>
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors">
+                                ${icons.plus}
+                                <span>Add KPI</span>
+                            </button>
+                        </form>
+                    </div>
+                    
+                    <!-- Existing KPIs -->
+                    <div class="bg-white shadow-lg rounded-2xl p-6 h-fit">
+                        <h2 class="text-2xl font-semibold mb-4">Manage KPIs</h2>
+                        <div class="space-y-3">
+                            ${kpiListHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+
+        // --- View Functions (Expense Tracker: add, list, summary, categories) ---
+        function renderAddExpenseView(container) {
+             container.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <!-- Column 1: Scanner -->
+                    <div class="bg-white shadow-lg rounded-2xl p-6">
+                        <h2 class="text-2xl font-semibold mb-4">Scan Screenshot</h2>
+                        
+                        <div class="mb-4">
+                            <label for="file-upload" class="block text-sm font-medium text-gray-700 mb-2">Upload a Payment Screenshot:</label>
+                            <label for="file-upload" class="w-full flex justify-center px-6 py-10 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition">
+                                <div class="text-center">
+                                    ${icons.upload}
+                                    <p id="file-name" class="mt-2 text-sm text-gray-600">Click to upload a payment screenshot</p>
+                                    <p class="text-xs text-gray-500">PNG, JPG, WEBP</p>
+                                </div>
+                            </label>
+                            <input id="file-upload" name="file-upload" type="file" class="sr-only" accept="image/png, image/jpeg, image/webp">
+                        </div>
+
+                        <div id="image-preview-container" class="mb-4 hidden">
+                            <img id="image-preview" src="#" alt="Uploaded Screenshot" class="w-full max-w-sm mx-auto rounded-lg shadow-md border border-gray-200">
+                        </div>
+                        
+                        <div class="flex space-x-2">
+                            <button id="scan-button" class="w-1/2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors disabled:bg-gray-400" disabled>
+                                ${icons.scan}
+                                <span>Scan</span>
+                            </button>
+                            <button id="paste-button" class="w-1/2 bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors">
+                                ${icons.paste}
+                                <span>Paste</span>
+                            </button>
+                        </div>
+                        
+                        <div id="scan-status" class="mt-4 text-center"></div>
+                    </div>
+                    
+                    <!-- Column 2: Manual / Confirmed Entry -->
+                    <div class="bg-white shadow-lg rounded-2xl p-6">
+                        <h2 class="text-2xl font-semibold mb-4">Add Transaction Details</h2>
+                        <form id="expense-form">
+                            <div class="mb-4">
+                                <label for="expense-amount" class="block text-sm font-medium text-gray-700">Amount</label>
+                                <input type="number" id="expense-amount" step="0.01" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                            </div>
+                            <div class="mb-4">
+                                <label for="expense-payer" class="block text-sm font-medium text-gray-700">Paid To (Payer Name)</label>
+                                <input type="text" id="expense-payer" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                            </div>
+                            <div class="mb-4">
+                                <label for="expense-category" class="block text-sm font-medium text-gray-700">Category</label>
+                                <select id="expense-category" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                                    <!-- Options will be populated -->
+                                </select>
+                            </div>
+                            <div class="mb-4" id="new-category-wrapper" style="display: none;">
+                                <label for="expense-new-category" class="block text-sm font-medium text-gray-700">New Category Name</label>
+                                <input type="text" id="expense-new-category" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div class="mb-6">
+                                <label for="expense-date" class="block text-sm font-medium text-gray-700">Date</label>
+                                <input type="date" id="expense-date" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                            </div>
+                            <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors">
+                                ${icons.plus}
+                                <span>Save Transaction</span>
+                            </button>
+                            <div id="save-success" class="mt-4 p-3 bg-green-100 text-green-700 rounded-lg text-center" style="display: none;"></div>
+                        </form>
+                    </div>
+                </div>
+            `;
+             
+            // Populate Category Dropdown
+            const categorySelect = container.querySelector('#expense-category');
+            if (categorySelect) { // Check if element exists
+                let categoryOptions = categories.map(cat => `<option value="${cat.name}">${cat.name}</option>`).join('');
+                categoryOptions += `<option value="--OTHER--">** Add New... **</option>`;
+                categorySelect.innerHTML = categoryOptions;
+
+                // Add listener
+                categorySelect.addEventListener('change', (e) => {
+                    const newCategoryWrapper = document.getElementById('new-category-wrapper');
+                    const newCategoryInput = document.getElementById('expense-new-category');
+                    if (!newCategoryWrapper || !newCategoryInput) return; // Add null check
+                    
+                    if (e.target.value === '--OTHER--') {
+                        newCategoryWrapper.style.display = 'block';
+                        newCategoryInput.required = true;
+                    } else {
+                        newCategoryWrapper.style.display = 'none';
+                        newCategoryInput.required = false;
+                    }
+                });
+            } else {
+                console.error("Could not find #expense-category select element.");
+            }
+
+            // Set default date
+            const dateInput = document.getElementById('expense-date');
+             if (dateInput) {
+                dateInput.value = getTodayDateString();
+             } else {
+                 console.error("Could not find #expense-date input element.");
+             }
+             
+            // Listeners are now attached globally
+        }
+        
+        function renderExpenseListView(container) { 
+            // Get current filter value, or default to this month
+            const defaultMonth = new Date().toISOString().slice(0, 7);
+            const currentFilterValue = document.getElementById('list-month-filter')?.value || defaultMonth;
+
+            // Render the shell *if it's not already there* or if the container is empty
+            // This ensures the month input is created
+            if (container.innerHTML === '') {
+                container.innerHTML = `
+                    <div class="bg-white shadow-lg rounded-2xl p-6">
+                        <div class="flex justify-between items-center mb-6">
+                             <h2 class="text-2xl font-semibold">All Expenses</h2>
+                             <div>
+                                <label for="list-month-filter" class="text-sm font-medium text-gray-700">Filter by Month:</label>
+                                <input type="month" id="list-month-filter" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" value="${currentFilterValue}">
+                             </div>
+                        </div>
+                        <div id="expense-list">
+                            <!-- List will be rendered here -->
+                        </div>
+                    </div>
+                `;
+            }
+            
+            // Now, define the function to render *just* the list
+            const renderList = (filterMonth) => {
+                const listContainer = document.getElementById('expense-list');
+                if (!listContainer) return; // Guard clause
+                
+                // Filter expenses
+                const filteredExpenses = expenses.filter(expense => {
+                    if (!expense.timestamp || typeof expense.timestamp.seconds !== 'number') return false;
+                    const date = new Date(expense.timestamp.seconds * 1000);
+                    const expenseMonth = date.toISOString().slice(0, 7);
+                    return expenseMonth === filterMonth;
+                });
+                
+                let listHtml = '';
+                if (filteredExpenses.length === 0) {
+                    listHtml = `<p class="text-gray-500 text-center">No expenses recorded for ${filterMonth}.</p>`;
+                } else {
+                    listHtml = filteredExpenses.map(expense => {
+                        const date = new Date(expense.timestamp.seconds * 1000);
+                        const friendlyDate = date.toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
+                        
+                        return `
+                            <div class="flex items-center justify-between p-4 bg-white shadow rounded-lg mb-3">
+                                <div>
+                                    <p class="text-lg font-semibold text-gray-900">${expense.payerName || 'Unknown Payer'}</p>
+                                    <p class="text-sm text-gray-500">${friendlyDate}</p>
+                                    <span class="text-sm font-medium text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full">${(expense.category || 'UNCATEGORIZED').toUpperCase()}</span>
+                                </div>
+                                <div class="flex items-center space-x-4">
+                                    <span class="text-xl font-bold text-red-600">-${formatCurrency(expense.amount || 0)}</span>
+                                    <button class="delete-expense-btn p-2 rounded-full text-gray-400 hover:bg-red-100 hover:text-red-600" data-id="${expense.id}" data-name="${expense.payerName || 'Unknown'}">
+                                        ${icons.trash}
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+                listContainer.innerHTML = listHtml;
+            };
+            
+            // Call the renderList function with the determined filter value
+            renderList(currentFilterValue);
+         }
+         
+        function renderSummaryView(container) { 
+            const defaultMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+
+            container.innerHTML = `
+                <div class="bg-white shadow-lg rounded-2xl p-6">
+                    <div class="flex justify-between items-center mb-6">
+                         <h2 class="text-2xl font-semibold">Expense Summary</h2>
+                         <div>
+                            <label for="summary-month-filter" class="text-sm font-medium text-gray-700">Filter by Month:</label>
+                            <input type="month" id="summary-month-filter" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" value="${defaultMonth}">
+                         </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Column 1: Doughnut Chart -->
+                        <div class="md:col-span-1">
+                             <h3 class="text-sm font-medium text-gray-500 mb-2 text-center">Category Split</h3>
+                             <div class="relative w-full max-w-xs mx-auto h-64 md:h-80">
+                                <canvas id="category-chart"></canvas>
+                             </div>
+                        </div>
+
+                        <!-- Column 2: Summary Cards -->
+                        <div class="md:col-span-1 space-y-6">
+                            <div>
+                                <h3 class="text-sm font-medium text-gray-500 mb-1" id="total-expenses-label">Total Expenses</h3>
+                                <div id="total-expenses-card" class="p-6 bg-gray-50 rounded-lg">
+                                    <p class="text-4xl font-bold text-red-600" id="total-expenses">Loading...</p>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <h3 class="text-sm font-medium text-gray-500 mb-1" id="category-summary-label">By Category</h3>
+                                <div id="category-summary-list" class="space-y-3 max-h-64 overflow-y-auto">
+                                    <p class="text-gray-500 text-center py-4">Loading...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Initial calculation
+            calculateSummary(defaultMonth);
+         }
+         
+        function renderCategoriesView(container) { 
+             // Filter out duplicates before rendering
+            const uniqueCategories = [];
+            const seenNames = new Set();
+            categories.forEach(cat => {
+                if (!seenNames.has(cat.name)) {
+                    uniqueCategories.push(cat);
+                    seenNames.add(cat.name);
+                }
+            });
+
+            let categoryListHtml = uniqueCategories.map(cat => `
+                <div class="flex flex-col p-4 bg-white shadow rounded-lg">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-lg font-semibold">${cat.name}</span>
+                        <button class="delete-category-btn p-2 rounded-full text-gray-400 hover:bg-red-100 hover:text-red-600" data-category-id="${cat.id}" data-category-name="${cat.name}">
+                            ${icons.trash}
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap gap-1">
+                        ${(cat.keywords || []).map(kw => `<span class="text-xs font-medium bg-gray-200 text-gray-700 px-2 py-1 rounded-full">${kw}</span>`).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            container.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Add Category Form -->
+                    <div class="bg-white shadow-lg rounded-2xl p-6 h-fit">
+                        <h2 class="text-2xl font-semibold mb-4">Add New Category</h2>
+                        <form id="add-category-form">
+                            <div class="mb-4">
+                                <label for="category-name" class="block text-sm font-medium text-gray-700">Category Name</label>
+                                <input type="text" id="category-name" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., FOOD" required>
+                            </div>
+                             <div class="mb-4">
+                                <label for="category-keywords" class="block text-sm font-medium text-gray-700">Keywords (comma-separated)</label>
+                                <input type="text" id="category-keywords" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., F, LUNCH, EAT" required>
+                            </div>
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center space-x-2 transition-colors">
+                                ${icons.plus}
+                                <span>Add Category</span>
+                            </button>
+                        </form>
+                    </div>
+                    
+                    <!-- Existing Categories -->
+                    <div class="bg-white shadow-lg rounded-2xl p-6 h-fit">
+                        <h2 class="text-2xl font-semibold mb-4">Manage Categories</h2>
+                        <div id="category-list" class="space-y-3">
+                            ${categoryListHtml || '<p class="text-gray-500 text-center">Loading categories...</p>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+         }
+
+
+        // --- Summary Calculation (Expense) ---
+        function calculateSummary(filterMonth) { // 'filterMonth' is "YYYY-MM"
+            if (!expenses) return;
+
+            // 1. Get Date Range from filterMonth
+            const [year, month] = filterMonth.split('-').map(Number);
+            const startDate = new Date(year, month - 1, 1);
+            const endDate = new Date(year, month, 0, 23, 59, 59, 999); // End of the last day of the month
+            
+            const friendlyMonthName = startDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+            
+            // Update labels
+            const summaryContainer = document.getElementById('view-container');
+             // Ensure summary container exists before trying to update labels
+            if(summaryContainer && currentSubView === 'summary') {
+                 document.getElementById('total-expenses-label').textContent = `Total Expenses (${friendlyMonthName})`;
+                 document.getElementById('category-summary-label').textContent = `By Category (${friendlyMonthName})`;
+            }
+
+            // 2. Filter expenses from the global array
+            let total = 0;
+            let categoriesSummary = {};
+
+            const filteredExpenses = expenses.filter(exp => {
+                // Add safety check for timestamp
+                const expenseDate = (exp.timestamp && typeof exp.timestamp.seconds === 'number') 
+                                    ? new Date(exp.timestamp.seconds * 1000) 
+                                    : null; 
+                return expenseDate && expenseDate >= startDate && expenseDate <= endDate;
+            });
+            
+            filteredExpenses.forEach(data => {
+                const amount = Number(data.amount) || 0;
+                total += amount;
+                
+                const cat = (data.category || 'UNCATEGORIZED').toUpperCase();
+                if (!categoriesSummary[cat]) categoriesSummary[cat] = 0;
+                categoriesSummary[cat] += amount;
+            });
+
+            // 3. Render Results (only if elements exist)
+            const totalEl = document.getElementById('total-expenses');
+            if(totalEl) totalEl.textContent = `-${formatCurrency(total)}`;
+            
+            const categoryList = document.getElementById('category-summary-list');
+            if(categoryList) {
+                if (Object.keys(categoriesSummary).length === 0) {
+                    categoryList.innerHTML = `<p class="text-gray-500 text-center py-4">No expenses found for this period.</p>`;
+                } else {
+                    const sortedCategories = Object.entries(categoriesSummary).sort((a, b) => b[1] - a[1]);
+                    
+                    categoryList.innerHTML = sortedCategories.map(([name, amount]) => `
+                        <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                            <span class="text-sm font-medium text-gray-900">${name}</span>
+                            <span class="text-sm font-bold text-gray-700">${formatCurrency(amount)}</span>
+                        </div>
+                    `).join('');
+                }
+            }
+            
+            // 4. Render the new chart
+            renderDoughnutChart(categoriesSummary);
+        }
+
+        // --- NEW FUNCTION: RENDER DOUGHNUT CHART ---
+        // Store chart instance to destroy it before re-rendering
+        
+        function renderDoughnutChart(categoryData) {
+            const ctx = document.getElementById('category-chart');
+            if (!ctx) return; // Exit if canvas not found
+            
+            // Destroy previous chart if it exists
+            if (categoryChartInstance) {
+                categoryChartInstance.destroy();
+            }
+            
+            const labels = Object.keys(categoryData);
+            const data = Object.values(categoryData);
+            
+            if (labels.length === 0) {
+                // Optionally render a "no data" message on the canvas
+                const context = ctx.getContext('2d');
+                context.clearRect(0, 0, ctx.width, ctx.height);
+                context.textAlign = 'center';
+                context.fillStyle = '#9ca3af'; // gray-400
+                context.fillText('No data for this period', ctx.width / 2, ctx.height / 2);
+                return;
+            }
+
+            // Create new chart
+            categoryChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Expenses',
+                        data: data,
+                        backgroundColor: [ // Add more colors if you have more categories
+                            '#3b82f6', '#10b981', '#ef4444', '#f59e0b', '#8b5cf6',
+                            '#ec4899', '#6b7280', '#06b6d4', '#d946ef', '#f97316'
+                        ],
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 10,
+                                boxWidth: 12
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.raw || 0;
+                                    const total = context.chart.getDataTotal();
+                                    const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                    return `${label}: ${formatCurrency(value)} (${percentage}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Helper to get total for percentage calculation
+            if (!Chart.prototype.getDataTotal) {
+                Chart.prototype.getDataTotal = function() {
+                    return this.data.datasets.reduce((total, dataset) => total + dataset.data.reduce((sum, value) => sum + value, 0), 0);
+                };
+            }
+        }
+        
+
+        // --- Event Handlers (Auth) ---
+        function showAuthError(message) { 
+            const el = document.getElementById('auth-error');
+            if(el) { el.textContent = `Error: ${message}`; el.style.display = 'block'; }
+        }
+        function clearAuthError() { 
+            const el = document.getElementById('auth-error');
+            if(el) { el.textContent = ''; el.style.display = 'none'; }
+        }
+        function showLinkError(message) { 
+            const el = document.getElementById('link-error');
+             if(el) { el.textContent = `Error: ${message}`; el.style.display = 'block'; }
+        }
+        function clearLinkError() { 
+            const el = document.getElementById('link-error');
+            if(el) { el.textContent = ''; el.style.display = 'none'; }
+         }
+        function clearAuthSuccess() { 
+            const el = document.getElementById('auth-success');
+            if(el) { el.textContent = ''; el.style.display = 'none'; }
+        }
+
+        async function handleLoginEmail(event) {
+            event.preventDefault();
+            clearAuthError(); clearAuthSuccess();
+            const username = document.getElementById('login-username').value.trim();
+            const pin = document.getElementById('login-pin').value.trim();
+            
+            if (!username || !pin) { showAuthError("Username and PIN are required."); return; }
+            if (pin.length !== 4) { showAuthError("PIN must be 4 digits."); return; }
+
+            // Step 1: Look up username to get email
+            let email;
+            try {
+                const userDoc = await getDoc(doc(db, "usernames", username.toLowerCase()));
+                if (!userDoc.exists()) {
+                    showAuthError("Username not found.");
+                    return;
+                }
+                email = userDoc.data().email;
+            } catch (error) {
+                console.error("Error fetching username:", error);
+                showAuthError("Error checking username.");
+                return;
+            }
+
+            // Step 2: Sign in with email and constructed password
+            const password = pin + "||" + email;
+            try { await signInWithEmailAndPassword(auth, email, password); } 
+            catch (error) { console.error(error); showAuthError("Invalid username or PIN."); }
+        }
+
+        async function handleSignUp(event) {
+            event.preventDefault();
+            clearAuthError(); clearAuthSuccess();
+            
+            const username = document.getElementById('signup-username').value.trim().toLowerCase();
+            const email = document.getElementById('signup-email').value.trim();
+            const pin = document.getElementById('signup-pin').value.trim();
+            const confirmPin = document.getElementById('signup-pin-confirm').value.trim();
+
+            if (!username || !email || !pin) { showAuthError("All fields are required."); return; }
+            if (pin.length !== 4) { showAuthError("PIN must be 4 digits."); return; }
+            if (pin !== confirmPin) { showAuthError("PINs do not match."); return; }
+            if (username.length < 3) { showAuthError("Username must be at least 3 characters."); return; }
+            if (/\s/.test(username)) { showAuthError("Username cannot contain spaces."); return; }
+
+            // Step 1: Check if username is taken
+            try {
+                const usernameDoc = await getDoc(doc(db, "usernames", username));
+                if (usernameDoc.exists()) {
+                    showAuthError("Username is already taken. Please choose another.");
+                    return;
+                }
+            } catch (error) {
+                console.error("Error checking username:", error);
+                showAuthError("Error checking username.");
+                return;
+            }
+
+            // Step 2: Try to create user (this checks for duplicate email)
+            const password = pin + "||" + email;
+            try {
+                const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                const user = userCredential.user;
+
+                // Step 3: Create username and profile docs
+                await setDoc(doc(db, "usernames", username), { email: user.email, uid: user.uid });
+                // *** FIXED PATH: Added '/data' segment ***
+                await setDoc(doc(db, `artifacts/${appId}/users/${user.uid}/profile/data`), { username: username, email: user.email });
+                
+                // onAuthStateChanged will handle the rest
+                console.log("Created new user");
+
+            } catch (error) {
+                console.error("Sign up failed:", error);
+                if (error.code === 'auth/email-already-in-use') {
+                    showAuthError("This email address is already in use.");
+                } else {
+                    showAuthError(error.message);
+                }
+            }
+        }
+        
+        async function handleLinkAccount(event) {
+            event.preventDefault();
+            clearLinkError();
+            
+            const username = document.getElementById('link-username').value.trim().toLowerCase();
+            const email = document.getElementById('link-email').value.trim();
+            const pin = document.getElementById('link-pin').value.trim();
+            const confirmPin = document.getElementById('link-pin-confirm').value.trim();
+
+            if (!username || !email || !pin) { showLinkError("All fields are required."); return; }
+            if (pin.length !== 4) { showLinkError("PIN must be 4 digits."); return; }
+            if (pin !== confirmPin) { showLinkError("PINs do not match."); return; }
+            if (username.length < 3) { showLinkError("Username must be at least 3 characters."); return; }
+            if (/\s/.test(username)) { showLinkError("Username cannot contain spaces."); return; }
+
+            // Step 1: Check if username is taken
+            try {
+                const usernameDoc = await getDoc(doc(db, "usernames", username));
+                if (usernameDoc.exists()) {
+                    showLinkError("Username is already taken. Please choose another.");
+                    return;
+                }
+            } catch (error) {
+                console.error("Error checking username:", error);
+                showLinkError("Error checking username.");
+                return;
+            }
+
+            // Step 2: Try to link the account
+            const password = pin + "||" + email;
+            try {
+                const credential = EmailAuthProvider.credential(email, password);
+                const userCredential = await linkWithCredential(auth.currentUser, credential);
+                const user = userCredential.user;
+
+                // Step 3: Create username and profile docs
+                await setDoc(doc(db, "usernames", username), { email: user.email, uid: user.uid });
+                // *** FIXED PATH: Added '/data' segment ***
+                await setDoc(doc(db, `artifacts/${appId}/users/${user.uid}/profile/data`), { username: username, email: user.email });
+                
+                console.log("Linked anonymous account to email");
+                
+                await signOut(auth);
+                const successEl = document.getElementById('auth-success');
+                if (successEl) {
+                    successEl.textContent = 'Account secured! Please log in.';
+                    successEl.style.display = 'block';
+                }
+                clearLinkError();
+            } catch (error) {
+                console.error("Email link failed:", error);
+                if (error.code === 'auth/email-already-in-use') {
+                    showLinkError("This email is already linked to another account.");
+                } else if (error.code === 'auth/credential-already-in-use') {
+                    showLinkError("This account is already linked. Please log out and log back in.");
+                } else {
+                    showLinkError(error.message);
+                }
+            }
+        }
+
+        async function handleLogout() { try { await signOut(auth); } catch (error) { console.error(error); } }
+        
+        function handleTogglePinVisibility(btn) {
+            const targetId = btn.dataset.target;
+            const targetInput = document.getElementById(targetId);
+            if (!targetInput) return;
+            if (targetInput.type === 'password') { targetInput.type = 'text'; btn.innerHTML = icons.eyeOff; } 
+            else { targetInput.type = 'password'; btn.innerHTML = icons.eye; }
+        }
+        function attachPinToggleListeners(containerId) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.querySelectorAll('.toggle-pin-visibility').forEach(btn => { btn.innerHTML = icons.eye; });
+            if (!container.dataset.pinListenerAttached) {
+                container.addEventListener('click', (e) => {
+                    const toggleBtn = e.target.closest('.toggle-pin-visibility');
+                    if (toggleBtn) handleTogglePinVisibility(toggleBtn);
+                });
+                container.dataset.pinListenerAttached = 'true';
+            }
+        }
+        let authListenersAttached = false;
+        function attachAuthFormListeners() {
+            if (authListenersAttached) return;
+            attachPinToggleListeners('auth-container');
+            document.getElementById('login-form')?.addEventListener('submit', handleLoginEmail);
+            document.getElementById('signup-form')?.addEventListener('submit', handleSignUp);
+            document.getElementById('auth-container')?.addEventListener('click', (e) => {
+                const signupBtn = e.target.closest('#show-signup-btn');
+                if (signupBtn) {
+                    document.getElementById('login-view').style.display = 'none';
+                    document.getElementById('signup-view').style.display = 'block';
+                    clearAuthError(); clearAuthSuccess(); return;
+                }
+                const loginBtn = e.target.closest('#show-login-btn');
+                if (loginBtn) {
+                    document.getElementById('login-view').style.display = 'block';
+                    document.getElementById('signup-view').style.display = 'none';
+                    clearAuthError(); clearAuthSuccess(); return;
+                }
+            });
+            authListenersAttached = true;
+        }
+
+
+        // --- Event Handlers (KPI Tracker) ---
+        async function handleAddKpi(event) {
+            event.preventDefault();
+            const kpiNameInput = document.getElementById('kpi-name');
+            const kpiName = kpiNameInput.value.trim();
+            if (kpiName && isAuthReady && userId) {
+                try { await addDoc(collection(db, `artifacts/${appId}/users/${userId}/kpis`), { name: kpiName, createdAt: Timestamp.now() }); kpiNameInput.value = ''; } 
+                catch (error) { console.error("Error adding KPI: ", error); }
+            }
+        }
+        async function handleDeleteKpi(kpiId, kpiName) {
+            const confirmed = await customConfirm(`Delete "${kpiName}" KPI and all its history?`);
+            if (confirmed && isAuthReady && userId) {
+                try {
+                    await deleteDoc(doc(db, `artifacts/${appId}/users/${userId}/kpis`, kpiId));
+                    const completionsQuery = query(collection(db, `artifacts/${appId}/users/${userId}/completions`));
+                    const querySnapshot = await getDocs(completionsQuery);
+                    const batch = writeBatch(db);
+                    querySnapshot.forEach((docSnap) => { if (docSnap.data()[kpiId] !== undefined) batch.update(docSnap.ref, { [kpiId]: deleteField() }); });
+                    await batch.commit();
+                } catch (error) { console.error("Error deleting KPI: ", error); }
+            }
+        }
+        async function handleToggleCompletion(kpiId, dateStr, isCompleted) {
+            if (!isAuthReady || !userId) return;
+            const docRef = doc(db, `artifacts/${appId}/users/${userId}/completions`, dateStr);
+            try { await setDoc(docRef, { [kpiId]: isCompleted }, { merge: true }); } 
+            catch (error) { console.error("Error updating completion: ", error); }
+        }
+        function showDayModal(dateStr) {
+            const date = new Date(dateStr + 'T00:00:00');
+            const friendlyDate = date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+            document.getElementById('modal-title').textContent = `Edit Targets for ${friendlyDate}`;
+            const modalBody = document.getElementById('modal-body');
+            const dayCompletions = completions[dateStr] || {};
+            if (kpis.length === 0) { modalBody.innerHTML = `<p>No KPIs tracked.</p>`; } 
+            else {
+                modalBody.innerHTML = kpis.map(kpi => {
+                    const isCompleted = dayCompletions[kpi.id] === true;
+                    return `<label for="modal-kpi-${kpi.id}-${dateStr}" class="flex items-center justify-between p-4 bg-white shadow rounded-lg mb-3 cursor-pointer">
+                                <span class="text-lg font-medium">${kpi.name}</span>
+                                <input id="modal-kpi-${kpi.id}-${dateStr}" type="checkbox" class="custom-checkbox modal-toggle-completion" data-kpi-id="${kpi.id}" data-date-str="${dateStr}" ${isCompleted ? 'checked' : ''}>
+                            </label>`;
+                }).join('');
+            }
+            document.getElementById('day-modal').style.display = 'block';
+        }
+        
+
+        // --- Event Handlers (Expense Tracker) ---
+        
+        function handleFileSelect(e) { const file = e.target.files[0]; if (file) preloadScannerWithFile(file); }
+        
+        async function preloadScannerWithFile(file) {
+            if (!file.type.startsWith('image/')) { alert('Shared file not an image.'); return; }
+            if (currentSubView !== 'add' || currentSuperView !== 'expense') {
+                currentSuperView = 'expense';
+                currentSubView = 'add';
+                renderCurrentView(); // Switch to Add Expense view
+            }
+            // Wait briefly for render
+            await new Promise(resolve => setTimeout(resolve, 100)); 
+
+            const fileNameEl = document.getElementById('file-name');
+            const previewImage = document.getElementById('image-preview');
+            const previewContainer = document.getElementById('image-preview-container');
+            const scanButton = document.getElementById('scan-button');
+
+            if (fileNameEl) fileNameEl.textContent = file.name;
+            if (previewImage) previewImage.src = URL.createObjectURL(file);
+            if (previewContainer) previewContainer.classList.remove('hidden');
+            
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const parts = event.target.result.split(',');
+                mimeType = parts[0].match(/:(.*?);/)[1];
+                base64ImageData = parts[1];
+                if (scanButton) scanButton.disabled = false;
+                handleScanClick(); // Auto-scan
+            };
+            reader.readAsDataURL(file);
+        }
+        async function handleScanClick() {
+            if (!base64ImageData || !mimeType) return;
+            const scanStatus = document.getElementById('scan-status');
+            scanStatus.innerHTML = `<div class="spinner"></div> Scanning...`;
+            document.getElementById('scan-button').disabled = true;
+            try {
+                const extractedData = await callGeminiAPI(base64ImageData, mimeType);
+                document.getElementById('expense-amount').value = extractedData.amount;
+                document.getElementById('expense-payer').value = extractedData.payerName;
+                document.getElementById('expense-date').value = extractedData.date;
+                
+                const extractedCategory = extractedData.category.toUpperCase();
+                const categorySelect = document.getElementById('expense-category');
+                const newCategoryWrapper = document.getElementById('new-category-wrapper');
+                const newCategoryInput = document.getElementById('expense-new-category');
+                const optionExists = Array.from(categorySelect.options).some(opt => opt.value === extractedCategory);
+
+                if (optionExists) {
+                    categorySelect.value = extractedCategory;
+                    newCategoryWrapper.style.display = 'none'; newCategoryInput.required = false;
+                } else {
+                    categorySelect.value = '--OTHER--';
+                    newCategoryWrapper.style.display = 'block';
+                    newCategoryInput.value = extractedCategory; newCategoryInput.required = true;
+                }
+                scanStatus.innerHTML = `<p class="text-green-600">Scan complete!</p>`;
+            } catch (err) { console.error(err); scanStatus.innerHTML = `<p class="text-red-600">Scan failed.</p>`; } 
+            finally { document.getElementById('scan-button').disabled = false; }
+        }
+
+        async function handlePasteClick() {
+            const scanStatus = document.getElementById('scan-status');
+            if (!scanStatus) {
+                console.log("Not on 'Add Expense' page, ignoring paste.");
+                return; // Not on the right view
+            }
+            scanStatus.innerHTML = `<div class="spinner"></div> Reading clipboard...`;
+            
+            try {
+                if (!navigator.clipboard || !navigator.clipboard.read) {
+                    scanStatus.innerHTML = `<p class="text-red-600">Clipboard API not supported or permission denied.</p>`;
+                    return;
+                }
+        
+                // Ask for permission (will prompt user on first use)
+                const clipboardItems = await navigator.clipboard.read();
+                let imageBlob = null;
+        
+                for (const item of clipboardItems) {
+                    for (const type of item.types) {
+                        if (type.startsWith("image/")) {
+                            imageBlob = await item.getType(type);
+                            break;
+                        }
+                    }
+                    if (imageBlob) break;
+                }
+        
+                if (imageBlob) {
+                    const file = new File([imageBlob], "pasted-image.png", { type: imageBlob.type });
+                    await preloadScannerWithFile(file); // Use the same function as file upload
+                    scanStatus.innerHTML = `<p class="text-green-600">Image pasted!</p>`;
+                } else {
+                    scanStatus.innerHTML = `<p class="text-red-600">No image found on clipboard.</p>`;
+                }
+            } catch (err) {
+                console.error('Error pasting from clipboard:', err);
+                if (err.name === 'NotAllowedError') {
+                    scanStatus.innerHTML = `<p class="text-red-600">Paste failed. Permission to read clipboard was denied.</p>`;
+                } else {
+                    scanStatus.innerHTML = `<p class="text-red-600">Paste failed. See console for error.</p>`;
+                }
+            }
+        }
+
+        async function handleSaveExpense(e) {
+            e.preventDefault(); if (!isAuthReady || !userId) return;
+            const amount = parseFloat(document.getElementById('expense-amount').value);
+            const payerName = document.getElementById('expense-payer').value.trim();
+            const dateStr = document.getElementById('expense-date').value;
+            const categorySelect = document.getElementById('expense-category');
+            let category = categorySelect.value;
+            let newCategoryKeywords = [];
+
+            if (category === '--OTHER--') {
+                category = document.getElementById('expense-new-category').value.trim().toUpperCase();
+                if (!category) { alert("Please enter new category name."); return; }
+                newCategoryKeywords.push(category); 
+            }
+            if (!amount || !payerName || !category || !dateStr) { alert("Please fill all fields."); return; }
+            const timestamp = Timestamp.fromDate(new Date(dateStr + 'T00:00:00')); 
+            try {
+                await addDoc(collection(db, `artifacts/${appId}/users/${userId}/expenses`), { amount, payerName, category, timestamp });
+                if (newCategoryKeywords.length > 0 && !categories.find(c => c.name === category)) {
+                    await addDoc(collection(db, `artifacts/${appId}/users/${userId}/categories`), { name: category, keywords: newCategoryKeywords });
+                }
+                const successMsg = document.getElementById('save-success');
+                successMsg.textContent = 'Saved!'; successMsg.style.display = 'block';
+                e.target.reset(); 
+                
+                // Reset date to default after reset
+                document.getElementById('expense-date').value = getTodayDateString(); 
+                 // Hide Add New Category section if visible
+                document.getElementById('new-category-wrapper').style.display = 'none';
+                document.getElementById('expense-new-category').required = false;
+                
+                // Re-populate category dropdown
+                const categorySelect = document.getElementById('expense-category');
+                let categoryOptions = categories.map(cat => `<option value="${cat.name}">${cat.name}</option>`).join('');
+                categoryOptions += `<option value="--OTHER--">** Add New... **</option>`;
+                categorySelect.innerHTML = categoryOptions;
+
+
+                setTimeout(() => { successMsg.style.display = 'none'; }, 3000);
+            } catch (error) { console.error("Save expense error: ", error); alert("Save failed."); }
+        }
+        async function handleDeleteExpense(expenseId, payerName) {
+            const confirmed = await customConfirm(`Delete expense for "${payerName}"?`);
+            if (confirmed && isAuthReady && userId) {
+                try { await deleteDoc(doc(db, `artifacts/${appId}/users/${userId}/expenses`, expenseId)); } 
+                catch (error) { console.error("Delete expense error: ", error); }
+            }
+        }
+        async function handleAddCategory(e) {
+            e.preventDefault(); if (!isAuthReady || !userId) return;
+            const nameInput = document.getElementById('category-name');
+            const keywordsInput = document.getElementById('category-keywords');
+            const categoryName = nameInput.value.trim().toUpperCase();
+            const keywordsStr = keywordsInput.value.trim().toUpperCase();
+            if (!categoryName || !keywordsStr) return;
+            if (categories.find(c => c.name === categoryName)) { alert(`Category "${categoryName}" exists.`); return; }
+            let keywords = keywordsStr.split(',').map(k => k.trim()).filter(k => k);
+            if (!keywords.includes(categoryName)) keywords.push(categoryName);
+            keywords = [...new Set(keywords)];
+            try { await addDoc(collection(db, `artifacts/${appId}/users/${userId}/categories`), { name: categoryName, keywords }); nameInput.value = ''; keywordsInput.value = ''; } 
+            catch (error) { console.error("Add category error: ", error); }
+        }
+        async function handleDeleteCategory(categoryId, categoryName) {
+            if (categoryName === 'UNCATEGORIZED') { alert("Cannot delete 'UNCATEGORIZED'."); return; }
+            const confirmed = await customConfirm(`Delete category "${categoryName}"?`);
+            if (confirmed && isAuthReady && userId) {
+                try { await deleteDoc(doc(db, `artifacts/${appId}/users/${userId}/categories`, categoryId)); } 
+                catch (error) { console.error("Delete category error: ", error); }
+            }
+        }
+
+
+        // --- Streak Logic (KPI) ---
+        function calculateStreak(kpiId) {
+            let streak = 0; let date = new Date();
+            while (true) {
+                const dateStr = date.toISOString().split('T')[0];
+                const dayCompletions = completions[dateStr];
+                if (dayCompletions && dayCompletions[kpiId] === true) streak++;
+                else if (dateStr !== getTodayDateString()) break;
+                date.setDate(date.getDate() - 1);
+            } return streak;
+        }
+        function getStreakBadgeHtml(streak) {
+             // Added base class for styling
+            const baseClass = "badge flex items-center text-xs font-medium px-2.5 py-0.5 rounded-full";
+            if (streak >= 30) return `<span class="${baseClass} bg-yellow-100 text-yellow-800" title="30+ Day Streak!">${icons.trophy}</span>`;
+            if (streak >= 14) return `<span class="${baseClass} bg-blue-100 text-blue-800" title="14+ Day Streak">${icons.badge}</span>`;
+            if (streak >= 7) return `<span class="${baseClass} bg-green-100 text-green-800" title="7+ Day Streak">${icons.badge}</span>`;
+            return '';
+        }
+
+        // --- Custom Confirm Dialog ---
+        function customConfirm(message) {
+            return new Promise((resolve) => {
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4';
+                modal.innerHTML = `<div class="bg-white rounded-lg shadow-xl p-6 max-w-sm w-full"><p class="text-lg mb-6">${message}</p><div class="flex justify-end space-x-3"><button id="confirm-cancel" class="btn bg-gray-200">Cancel</button><button id="confirm-ok" class="btn bg-red-600 text-white">Delete</button></div></div>`;
+                document.body.appendChild(modal);
+                modal.querySelector('#confirm-ok').onclick = () => { document.body.removeChild(modal); resolve(true); };
+                modal.querySelector('#confirm-cancel').onclick = () => { document.body.removeChild(modal); resolve(false); };
+            });
+        }
+        
+
+        // --- Gemini API Call ---
+        async function callGeminiAPI(imageData, imageMimeType) {
+            document.getElementById('loading-spinner').style.display = 'flex';
+            const keywordMap = {};
+            categories.forEach(cat => cat.keywords.forEach(kw => keywordMap[kw.toUpperCase()] = cat.name));
+            const mappingString = JSON.stringify(keywordMap);
+            const systemPrompt = "Analyze payment receipt screenshots (GPay, PayTM, etc.). Extract key info.";
+            // UPDATED: More robust date prompt
+            const userPrompt = `Extract: 1. amount (number, 0 if none). 2. payerName (string, 'Unknown' if none). 3. category (use mapping ${mappingString}. Find first keyword in ANY text. Return category name or 'UNCATEGORIZED'). 4. date (string, 'YYYY-MM-DD'). Scrutinize the image for any date, such as 'Transaction Date', 'Order Date', 'Bill Date', or just a date near the top. Convert it to 'YYYY-MM-DD' format. If no date is found, default to today's date: '${getTodayDateString()}'.`;
+            
+            // !!! IMPORTANT: You must paste your own Gemini API Key here !!!
+            const apiKey = "AIzaSyAZJOfCX_WZmXb1bD0lU0-8pn5LPCKNxGA"; 
+            
+            if (apiKey === "PASTE_YOUR_GEMINI_API_KEY_HERE") {
+                console.error("Gemini API Key is missing.");
+                const scanStatus = document.getElementById('scan-status');
+                if (scanStatus) scanStatus.innerHTML = `<p class="text-red-600">Error: Missing Gemini API Key in code.</p>`;
+                document.getElementById('loading-spinner').style.display = 'none';
+                return;
+            }
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ role: "user", parts: [{ text: userPrompt }, { inlineData: { mimeType: imageMimeType, data: imageData } }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: { type: "OBJECT", properties: { "amount": { "type": "NUMBER" }, "payerName": { "type": "STRING" }, "category": { "type": "STRING" }, "date": { "type": "STRING", "description": "YYYY-MM-DD" } }, required: ["amount", "payerName", "category", "date"] }
+                }
+            };
+            try {
+                const response = await fetchWithBackoff(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                if (!response.ok) {
+                     const errorText = await response.text();
+                     console.error("Gemini API Error Response:", errorText);
+                     throw new Error(errorText);
+                }
+                const result = await response.json();
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!text) throw new Error("Invalid API response.");
+                return JSON.parse(text);
+            } finally { document.getElementById('loading-spinner').style.display = 'none'; }
+        }
+        async function fetchWithBackoff(url, options, retries = 5, delay = 1000) {
+            for (let i = 0; i < retries; i++) {
+                try { const response = await fetch(url, options); if (response.status === 429) throw new Error('Throttled'); return response; } 
+                catch (error) { if (error.message === 'Throttled' && i < retries - 1) { await new Promise(resolve => setTimeout(resolve, delay)); delay *= 2; } else throw error; }
+            }
+        }
+        
+        // --- Global Event Listeners (Event Delegation) ---
+        document.getElementById('logout-btn').addEventListener('click', handleLogout);
+
+        // Super Navigation Listener
+        document.getElementById('super-nav').addEventListener('click', (e) => {
+            const superNavButton = e.target.closest('.super-nav-button');
+            if (superNavButton?.dataset.superView) {
+                currentSuperView = superNavButton.dataset.superView;
+                currentSubView = (currentSuperView === 'activity') ? 'today' : 'add';
+                renderNavigation(); renderCurrentView();
+            }
+        });
+        // Sub Navigation Listener
+        document.getElementById('sub-nav').addEventListener('click', (e) => {
+            const subNavButton = e.target.closest('.sub-nav-button');
+            if (subNavButton?.dataset.subView) {
+                currentSubView = subNavButton.dataset.subView;
+                renderNavigation(); renderCurrentView();
+            }
+        });
+
+        // Main content clicks (consolidated)
+        document.getElementById('view-container').addEventListener('click', (e) => {
+            // KPI Listeners
+            const kpiCheckbox = e.target.closest('.toggle-completion');
+            if (kpiCheckbox) { handleToggleCompletion(kpiCheckbox.dataset.kpiId, kpiCheckbox.dataset.dateStr, kpiCheckbox.checked); return; }
+            
+            const deleteKpiBtn = e.target.closest('.delete-kpi-btn');
+            if (deleteKpiBtn) { handleDeleteKpi(deleteKpiBtn.dataset.kpiId, deleteKpiBtn.dataset.kpiName); return; }
+            
+            const prevMonthBtn = e.target.closest('#prev-month');
+            if (prevMonthBtn) { calendarDate.setMonth(calendarDate.getMonth() - 1); renderCalendarView(document.getElementById('view-container')); return; }
+            
+            const nextMonthBtn = e.target.closest('#next-month');
+            if (nextMonthBtn) { calendarDate.setMonth(calendarDate.getMonth() + 1); renderCalendarView(document.getElementById('view-container')); return; }
+            
+            const dayBtn = e.target.closest('.calendar-day');
+            if (dayBtn?.dataset.date) { showDayModal(dayBtn.dataset.date); return; }
+            
+            // Expense Listeners
+            const deleteExpenseBtn = e.target.closest('.delete-expense-btn');
+            if (deleteExpenseBtn) { handleDeleteExpense(deleteExpenseBtn.dataset.id, deleteExpenseBtn.dataset.name); return; }
+            
+            const deleteCategoryBtn = e.target.closest('.delete-category-btn');
+            if (deleteCategoryBtn) { handleDeleteCategory(deleteCategoryBtn.dataset.categoryId, deleteCategoryBtn.dataset.categoryName); return; }
+            
+            const scanButton = e.target.closest('#scan-button'); // Handle scan button click
+            if(scanButton) { handleScanClick(); return; }
+
+            // NEW: Handle paste button click
+            const pasteButton = e.target.closest('#paste-button');
+            if(pasteButton) { handlePasteClick(); return; }
+        });
+        
+        // Add separate listener for 'change' events (like file input AND month filters)
+        document.getElementById('view-container').addEventListener('change', (e) => {
+            if (e.target.id === 'file-upload') {
+                handleFileSelect(e);
+                return;
+            }
+
+            // NEW: Handle summary month filter change
+            if (e.target.id === 'summary-month-filter') {
+                calculateSummary(e.target.value);
+                return;
+            }
+
+            // NEW: Handle list month filter change
+            if (e.target.id === 'list-month-filter') {
+                // Re-call renderExpenseListView to re-filter and re-render the list
+                renderExpenseListView(document.getElementById('view-container'));
+                return;
+            }
+        });
+        
+        // Form submissions (consolidated)
+        document.getElementById('view-container').addEventListener('submit', (e) => {
+            if (e.target.id === 'add-kpi-form') { handleAddKpi(e); e.preventDefault(); }
+            if (e.target.id === 'expense-form') { handleSaveExpense(e); e.preventDefault(); }
+            if (e.target.id === 'add-category-form') { handleAddCategory(e); e.preventDefault(); }
+        });
+
+        // Modal Listeners (KPI)
+        document.getElementById('modal-close').onclick = () => { document.getElementById('day-modal').style.display = 'none'; }
+        window.onclick = (event) => { if (event.target == document.getElementById('day-modal')) document.getElementById('day-modal').style.display = 'none'; }
+        document.getElementById('modal-body').addEventListener('click', (e) => { 
+            const checkbox = e.target.closest('.modal-toggle-completion');
+            if (checkbox) handleToggleCompletion(checkbox.dataset.kpiId, checkbox.dataset.dateStr, checkbox.checked);
+        });
+        
+        // --- UI Helpers ---
+        function formatCurrency(amount) { 
+             // Default to 0 if amount is not a number
+             const numAmount = Number(amount) || 0;
+             return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 }).format(numAmount); 
+        }
+
+        // --- PWA Service Worker & Share Handling ---
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./service-worker.js')
+                    .then(reg => console.log('SW registered.', reg))
+                    .catch(err => console.log('SW registration failed: ', err));
+            });
+        }
+        async function checkSharedFile() {
+            if ('caches' in window) {
+                try {
+                    const cache = await caches.open('shared-files');
+                    const response = await cache.match('shared-image');
+                    if (response) {
+                        console.log('Found shared image.');
+                        const file = await response.blob();
+                        await cache.delete('shared-image');
+                        await preloadScannerWithFile(new File([file], "shared-image.png", { type: file.type }));
+                    } else console.log('No shared image.');
+                } catch (err) { console.error('Cache check error:', err); }
+            }
+        }
+
+        // --- NEW: Handle URL Parameters for iOS Shortcut ---
+        function handleUrlParameters() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('action') === 'paste') {
+                console.log("Paste action detected from URL.");
+                
+                // Switch to the 'Add Expense' tab
+                currentSuperView = 'expense';
+                currentSubView = 'add';
+                renderCurrentView(); // This will render the 'add' view
+
+                // Wait for the view to render, then notify the user
+                setTimeout(() => {
+                    const scanStatus = document.getElementById('scan-status');
+                    if(scanStatus) {
+                        scanStatus.innerHTML = `<p class="text-blue-600 font-medium">Image copied! Tap the 'Paste' button to scan.</p>`;
+                    }
+                    // Clean up the URL so it doesn't run again on refresh
+                    window.history.replaceState({}, document.title, window.location.pathname);
+                }, 500); // 500ms delay to ensure DOM is updated
+            }
+        }
+
+    </script>
+
+</body>
+</html>
+

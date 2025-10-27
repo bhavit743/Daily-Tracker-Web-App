@@ -1,0 +1,9 @@
+firebaseConfig = {
+                apiKey: "AIzaSyBkxxbk9VYBJ9chmTv6Z_SwhiwfvgovYqg",
+  authDomain: "daily-tracker-bhavit.firebaseapp.com",
+  projectId: "daily-tracker-bhavit",
+  storageBucket: "daily-tracker-bhavit.firebasestorage.app",
+  messagingSenderId: "637284304847",
+  appId: "1:637284304847:web:3a61253abc5f7ef03274ba",
+  measurementId: "G-97GDX8FGKP"
+            };
